@@ -1,0 +1,25 @@
+{
+  "ATS_Start": {
+    "next": [
+      "ATS_Click_002_step_002"
+    ]
+  },
+  "ATS_Click_002_step_002": {
+    "recognition": "TemplateMatch",
+    "template": "ats_templates/001_click_0003_crop.png",
+    "action": "Click",
+    "target": true,
+    "next": [
+      "ATS_Click_005_step_005"
+    ],
+    "post_delay": 300
+  },
+  "ATS_Click_005_step_005": {
+    "recognition": "TemplateMatch",
+    "template": "ats_templates/002_click_0008_crop.png",
+    "action": "Click",
+    "target": true,
+    "next": [],
+    "post_delay": 300
+  }
+}

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ProjectRoot = '.',
     [string]$TraceDir = '.\traces\trace_20260602_215943',
     [ValidateSet('PlanOnly', 'RunMaaPiCliDirect')]
@@ -6,6 +6,7 @@ param(
     [string]$TaskEntry = 'ATS_Start',
     [int]$TimeoutSeconds = 25,
     [string]$MaaPiCliPath,
+    [string]$ControllerName,
     [switch]$AllowRealRun,
     [switch]$AllowRealWindowClick,
     [switch]$KeepStagedFilesOnFailure
@@ -25,16 +26,63 @@ function Write-JsonFile {
         [Parameter(Mandatory = $true)]$Object,
         [Parameter(Mandatory = $true)][string]$Path
     )
-    $Object | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $Path -Encoding UTF8
+    $parent = Split-Path -Parent $Path
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    $Object | ConvertTo-Json -Depth 80 | Set-Content -LiteralPath $Path -Encoding UTF8
+}
+
+function Remove-JsonComments {
+    param([Parameter(Mandatory = $true)][string]$Text)
+    $sb = [System.Text.StringBuilder]::new()
+    $inString = $false
+    $escaped = $false
+    $i = 0
+    while ($i -lt $Text.Length) {
+        $ch = $Text[$i]
+        $next = if ($i + 1 -lt $Text.Length) { $Text[$i + 1] } else { [char]0 }
+
+        if ($inString) {
+            [void]$sb.Append($ch)
+            if ($escaped) { $escaped = $false }
+            elseif ($ch -eq '\\') { $escaped = $true }
+            elseif ($ch -eq '"') { $inString = $false }
+            $i++
+            continue
+        }
+
+        if ($ch -eq '"') {
+            $inString = $true
+            [void]$sb.Append($ch)
+            $i++
+            continue
+        }
+
+        if ($ch -eq '/' -and $next -eq '/') {
+            while ($i -lt $Text.Length -and $Text[$i] -ne "`n") { $i++ }
+            if ($i -lt $Text.Length) { [void]$sb.Append("`n"); $i++ }
+            continue
+        }
+
+        if ($ch -eq '/' -and $next -eq '*') {
+            $i += 2
+            while ($i + 1 -lt $Text.Length -and -not ($Text[$i] -eq '*' -and $Text[$i + 1] -eq '/')) { $i++ }
+            $i += 2
+            continue
+        }
+
+        [void]$sb.Append($ch)
+        $i++
+    }
+    return $sb.ToString()
 }
 
 function Read-JsonObjectOrEmpty {
     param([Parameter(Mandatory = $true)][string]$Path)
-    if (Test-Path -LiteralPath $Path) {
-        $text = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
-        if ($text.Trim()) { return $text | ConvertFrom-Json }
-    }
-    return [pscustomobject]@{}
+    if (-not (Test-Path -LiteralPath $Path)) { return [pscustomobject]@{} }
+    $text = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+    if (-not $text.Trim()) { return [pscustomobject]@{} }
+    $clean = Remove-JsonComments -Text $text
+    return $clean | ConvertFrom-Json
 }
 
 function Copy-DirectoryExact {
@@ -42,37 +90,62 @@ function Copy-DirectoryExact {
         [Parameter(Mandatory = $true)][string]$Source,
         [Parameter(Mandatory = $true)][string]$Destination
     )
-    if (-not (Test-Path -LiteralPath $Source)) {
-        throw "Copy source directory missing: $Source"
-    }
-    if (Test-Path -LiteralPath $Destination) {
-        Remove-Item -LiteralPath $Destination -Recurse -Force
-    }
+    if (-not (Test-Path -LiteralPath $Source)) { throw "Copy source directory missing: $Source" }
+    if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Recurse -Force }
     $parent = Split-Path -Parent $Destination
-    if (-not (Test-Path -LiteralPath $parent)) {
-        New-Item -ItemType Directory -Force -Path $parent | Out-Null
-    }
+    if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
     New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-
-    # Important: do NOT use -LiteralPath with a trailing '*'. LiteralPath treats '*'
-    # as a real filename and can create an empty destination without copying children.
-    # Enumerate children explicitly so nested resource/pipeline/main.json is copied.
     $children = Get-ChildItem -LiteralPath $Source -Force
     foreach ($child in $children) {
         Copy-Item -LiteralPath $child.FullName -Destination $Destination -Recurse -Force
     }
 }
 
-function Get-FirstControllerName {
-    param($InterfaceObj, $OldConfig)
-    if ($OldConfig -and ($OldConfig.PSObject.Properties.Name -contains 'controller')) {
-        $ctrl = $OldConfig.controller
-        if ($ctrl -and ($ctrl.PSObject.Properties.Name -contains 'name') -and $ctrl.name) { return [string]$ctrl.name }
-        if ($ctrl -is [string] -and $ctrl) { return [string]$ctrl }
-    }
-    if ($InterfaceObj -and ($InterfaceObj.PSObject.Properties.Name -contains 'controller')) {
-        $controllers = @($InterfaceObj.controller)
-        if ($controllers.Count -gt 0 -and ($controllers[0].PSObject.Properties.Name -contains 'name')) { return [string]$controllers[0].name }
+function Get-PropertyValueOrNull {
+    param($Obj, [string]$Name)
+    if ($null -ne $Obj -and ($Obj.PSObject.Properties.Name -contains $Name)) { return $Obj.$Name }
+    return $null
+}
+
+function Get-ControllerNameFromConfig {
+    param($ConfigObj)
+    $ctrl = Get-PropertyValueOrNull -Obj $ConfigObj -Name 'controller'
+    if ($null -eq $ctrl) { return $null }
+    if ($ctrl -is [string] -and $ctrl) { return [string]$ctrl }
+    $name = Get-PropertyValueOrNull -Obj $ctrl -Name 'name'
+    if ($name) { return [string]$name }
+    return $null
+}
+
+function Get-ControllerArrayFromInterface {
+    param($InterfaceObj)
+    $ctrl = Get-PropertyValueOrNull -Obj $InterfaceObj -Name 'controller'
+    if ($null -eq $ctrl) { return @() }
+    return @($ctrl)
+}
+
+function Find-ControllerSource {
+    param(
+        [string]$ProjectRoot,
+        [string]$InstallInterface,
+        [string]$ExportInterface
+    )
+    $candidates = @(
+        (Join-Path $ProjectRoot 'assets\interface.json'),
+        $InstallInterface,
+        $ExportInterface
+    )
+    foreach ($candidate in $candidates) {
+        if (-not (Test-Path -LiteralPath $candidate)) { continue }
+        try {
+            $obj = Read-JsonObjectOrEmpty -Path $candidate
+            $controllers = Get-ControllerArrayFromInterface -InterfaceObj $obj
+            if ($controllers.Count -gt 0) {
+                return [pscustomobject]@{ path = $candidate; interface = $obj; controllers = $controllers }
+            }
+        } catch {
+            # Continue to next source. The plan will reveal the final selected path.
+        }
     }
     return $null
 }
@@ -80,22 +153,26 @@ function Get-FirstControllerName {
 function New-RuntimeInterface {
     param(
         [Parameter(Mandatory = $true)]$ExportInterfaceObj,
+        [Parameter(Mandatory = $true)]$ControllerSourceObj,
         [Parameter(Mandatory = $true)][string]$TaskEntry,
         [Parameter(Mandatory = $true)][string]$ResourceName
     )
 
     $runtime = [ordered]@{}
-
     foreach ($prop in $ExportInterfaceObj.PSObject.Properties) {
-        if ($prop.Name -ne 'resource' -and $prop.Name -ne 'task') {
+        if ($prop.Name -notin @('resource', 'task', 'controller')) {
             $runtime[$prop.Name] = $prop.Value
         }
     }
-
     if (-not $runtime.Contains('interface_version')) { $runtime['interface_version'] = 2 }
     if (-not $runtime.Contains('name')) { $runtime['name'] = 'AutoTaskStudioExportedDraft' }
     if (-not $runtime.Contains('label')) { $runtime['label'] = 'AutoTaskStudio Exported Draft' }
-    if (-not $runtime.Contains('version')) { $runtime['version'] = 'p2_0c_runtime_compat_v0.1.2' }
+    $runtime['version'] = 'p2_0c_controller_merge_v0.1.3'
+
+    # v0.1.3 critical fix: keep the original controller definitions from assets/interface.json
+    # (or existing install/interface.json as fallback). MaaPiCli direct mode needs the named
+    # controller in maa_pi_config.json to exist in interface.json.
+    $runtime['controller'] = @($ControllerSourceObj.controllers)
 
     $runtime['resource'] = @(
         [ordered]@{
@@ -104,7 +181,6 @@ function New-RuntimeInterface {
             path = @('resource')
         }
     )
-
     $runtime['task'] = @(
         [ordered]@{
             name = $TaskEntry
@@ -114,7 +190,6 @@ function New-RuntimeInterface {
             description = 'AutoTaskStudio P2-0c runtime task generated from P2-0b project skeleton.'
         }
     )
-
     return $runtime
 }
 
@@ -122,22 +197,11 @@ function Find-ImportantLogLines {
     param([string]$LogPath)
     if (-not (Test-Path -LiteralPath $LogPath)) { return @() }
     $patterns = @(
-        'ATS_Start',
-        'ATS_Click',
-        'Tasker\.Task\.Succeeded',
-        'Tasker\.Task\.Failed',
-        'Task\.Succeeded',
-        'Task\.Failed',
-        'Resource not found',
-        'Failed to generate runtime',
-        'Failed',
-        'Error',
-        'exception',
-        'controller',
-        'resource',
-        'pipeline'
+        'ATS_Start', 'ATS_Click', 'Tasker\.Task\.Succeeded', 'Tasker\.Task\.Failed',
+        'Task\.Succeeded', 'Task\.Failed', 'Resource not found', 'Controller not found',
+        'Failed to generate runtime', 'Failed', 'Error', 'exception', 'controller', 'resource', 'pipeline'
     )
-    $lines = Select-String -LiteralPath $LogPath -Pattern $patterns -CaseSensitive:$false -ErrorAction SilentlyContinue | Select-Object -Last 120
+    $lines = Select-String -LiteralPath $LogPath -Pattern $patterns -CaseSensitive:$false -ErrorAction SilentlyContinue | Select-Object -Last 160
     return @($lines | ForEach-Object { $_.Line })
 }
 
@@ -150,6 +214,7 @@ function Get-RunJudgement {
     if ($TimedOut) { return 'timeout' }
     if (-not (Test-Path -LiteralPath $LogPath)) { return 'no_maafw_log' }
     $text = Get-Content -LiteralPath $LogPath -Raw -Encoding UTF8
+    if ($text -match 'Controller not found') { return 'runtime_controller_error' }
     if ($text -match 'Resource not found|Failed to generate runtime') { return 'runtime_resource_error' }
     if ($text -match 'Tasker\.Task\.Succeeded' -and $text -match 'ATS_Start') { return 'happy_path_succeeded_current_ats' }
     if ($text -match 'Tasker\.Task\.Succeeded') { return 'task_succeeded_check_entry_name' }
@@ -160,12 +225,9 @@ function Get-RunJudgement {
 
 $ProjectRoot = Resolve-FullPath $ProjectRoot
 $TraceDir = Resolve-FullPath $TraceDir
-if (-not $MaaPiCliPath) {
-    $MaaPiCliPath = Join-Path $ProjectRoot 'install\MaaPiCli.exe'
-} else {
-    $MaaPiCliPath = Resolve-FullPath $MaaPiCliPath
-}
+if (-not $MaaPiCliPath) { $MaaPiCliPath = Join-Path $ProjectRoot 'install\MaaPiCli.exe' } else { $MaaPiCliPath = Resolve-FullPath $MaaPiCliPath }
 $InstallRoot = Split-Path -Parent $MaaPiCliPath
+
 $MaaProjectDir = Join-Path $TraceDir 'p2_0b\maa_project'
 $ExportInterface = Join-Path $MaaProjectDir 'interface.json'
 $ExportResource = Join-Path $MaaProjectDir 'resource'
@@ -186,14 +248,10 @@ $InstallResource = Join-Path $InstallRoot 'resource'
 $InstallConfigDir = Join-Path $InstallRoot 'config'
 $InstallConfig = Join-Path $InstallConfigDir 'maa_pi_config.json'
 $InstallMaaFwLog = Join-Path $InstallRoot 'debug\maafw.log'
-
 $ResourceName = 'ATS_DefaultResource'
 
 $checks = New-Object System.Collections.Generic.List[object]
-function Add-Check {
-    param([string]$Name, [bool]$Pass, [string]$Detail)
-    $script:checks.Add([pscustomobject]@{ name = $Name; pass = $Pass; detail = $Detail }) | Out-Null
-}
+function Add-Check { param([string]$Name, [bool]$Pass, [string]$Detail) $script:checks.Add([pscustomobject]@{ name = $Name; pass = $Pass; detail = $Detail }) | Out-Null }
 
 Add-Check 'project_root_exists' (Test-Path -LiteralPath $ProjectRoot) $ProjectRoot
 Add-Check 'trace_dir_exists' (Test-Path -LiteralPath $TraceDir) $TraceDir
@@ -207,30 +265,50 @@ Add-Check 'install_root_exists' (Test-Path -LiteralPath $InstallRoot) $InstallRo
 $ExportInterfaceObj = $null
 try {
     if (Test-Path -LiteralPath $ExportInterface) {
-        $ExportInterfaceObj = Get-Content -LiteralPath $ExportInterface -Raw -Encoding UTF8 | ConvertFrom-Json
-        Add-Check 'export_interface_valid_json' $true 'valid JSON'
-        $resourceShape = if (($ExportInterfaceObj.PSObject.Properties.Name -contains 'resource') -and ($ExportInterfaceObj.resource -is [System.Array])) { 'array' } else { 'not_array_runtime_fix_needed' }
-        Add-Check 'export_interface_resource_shape_checked' $true $resourceShape
+        $ExportInterfaceObj = Read-JsonObjectOrEmpty -Path $ExportInterface
+        Add-Check 'export_interface_valid_json' $true 'valid JSON/JSONC'
     }
 } catch { Add-Check 'export_interface_valid_json' $false $_.Exception.Message }
+
 try {
     if (Test-Path -LiteralPath $ExportMain) {
-        $null = Get-Content -LiteralPath $ExportMain -Raw -Encoding UTF8 | ConvertFrom-Json
-        Add-Check 'export_main_valid_json' $true 'valid JSON'
+        $null = Read-JsonObjectOrEmpty -Path $ExportMain
+        Add-Check 'export_main_valid_json' $true 'valid JSON/JSONC'
     }
 } catch { Add-Check 'export_main_valid_json' $false $_.Exception.Message }
+
+$oldConfig = [pscustomobject]@{}
+try {
+    if (Test-Path -LiteralPath $InstallConfig) {
+        $oldConfig = Read-JsonObjectOrEmpty -Path $InstallConfig
+        Add-Check 'old_maa_pi_config_readable' $true $InstallConfig
+    } else {
+        Add-Check 'old_maa_pi_config_exists' $false $InstallConfig
+    }
+} catch { Add-Check 'old_maa_pi_config_readable' $false $_.Exception.Message }
+
+if (-not $ControllerName) { $ControllerName = Get-ControllerNameFromConfig -ConfigObj $oldConfig }
+if (-not $ControllerName) { $ControllerName = '雷神Win32' }
+
+$ControllerSource = Find-ControllerSource -ProjectRoot $ProjectRoot -InstallInterface $InstallInterface -ExportInterface $ExportInterface
+if ($null -eq $ControllerSource) {
+    Add-Check 'controller_source_found' $false 'No interface.json with controller definitions found in assets/interface.json, install/interface.json, or exported interface.json.'
+} else {
+    $names = @($ControllerSource.controllers | ForEach-Object { Get-PropertyValueOrNull -Obj $_ -Name 'name' }) | Where-Object { $_ }
+    Add-Check 'controller_source_found' $true $ControllerSource.path
+    Add-Check 'controller_name_exists_in_source' ($names -contains $ControllerName) ("controller=$ControllerName; available=" + ($names -join ', '))
+}
 
 $blockingErrors = @($checks | Where-Object { -not $_.pass } | ForEach-Object { "$($_.name): $($_.detail)" })
 
 $plan = [ordered]@{
     generated_at = (Get-Date).ToString('s')
-    tool_version = 'p2_0c_real_run_wrapper v0.1.2'
+    tool_version = 'p2_0c_real_run_wrapper v0.1.3'
     current_stage = 'P2'
     current_work_package = 'P2-0'
     current_subsection = 'P2-0c happy path real-run wrapper'
     mode = $Mode
     safety_boundary = [ordered]@{
-        install_only = $false
         plan_only = ($Mode -eq 'PlanOnly')
         requested_real_run = ($Mode -eq 'RunMaaPiCliDirect')
         allow_real_run = [bool]$AllowRealRun
@@ -239,9 +317,12 @@ $plan = [ordered]@{
         note = 'RunMaaPiCliDirect can screenshot/click the real configured target window. Use only after manual approval.'
     }
     runtime_compat_fix = [ordered]@{
+        version = 'v0.1.3'
         resource_package_name = $ResourceName
-        interface_resource_is_package_array = $true
         config_resource_uses_package_name_not_path = $true
+        controller_merge_enabled = $true
+        controller_name = $ControllerName
+        controller_source = if ($null -ne $ControllerSource) { $ControllerSource.path } else { $null }
         rotate_maafw_log_before_run = $true
     }
     paths = [ordered]@{
@@ -269,7 +350,8 @@ $plan = [ordered]@{
 Write-JsonFile -Object $plan -Path $PlanPath
 
 Write-Host "[P2-0c real-run wrapper] mode: $Mode"
-Write-Host "[P2-0c real-run wrapper] version: v0.1.2"
+Write-Host '[P2-0c real-run wrapper] version: v0.1.3'
+Write-Host "[P2-0c real-run wrapper] controller: $ControllerName"
 Write-Host "[P2-0c real-run wrapper] plan: $PlanPath"
 Write-Host "[P2-0c real-run wrapper] output dir: $RunRoot"
 
@@ -297,6 +379,8 @@ if ($Mode -eq 'PlanOnly') {
         ran_maapicli = $false
         ran_real_maa = $false
         did_ui_validation = $false
+        controller_name = $ControllerName
+        controller_source = $ControllerSource.path
         output_dir = $RunRoot
         plan = $PlanPath
         next_step = 'Review the plan. Real run requires -Mode RunMaaPiCliDirect -AllowRealRun -AllowRealWindowClick.'
@@ -323,15 +407,12 @@ if (-not $AllowRealRun -or -not $AllowRealWindowClick) {
     throw 'Safety stop: add both -AllowRealRun and -AllowRealWindowClick only after the user intentionally prepares the target window.'
 }
 
-if ($TimeoutSeconds -lt 5 -or $TimeoutSeconds -gt 60) {
-    throw 'TimeoutSeconds must be between 5 and 60 for this guarded P2-0c wrapper.'
-}
+if ($TimeoutSeconds -lt 5 -or $TimeoutSeconds -gt 60) { throw 'TimeoutSeconds must be between 5 and 60 for this guarded P2-0c wrapper.' }
 
 $ranMaaPiCli = $false
 $timedOut = $false
 $exitCode = $null
 $restoreErrors = New-Object System.Collections.Generic.List[string]
-$stageCompleted = $false
 $restoreAttemptNeeded = $false
 $startedAt = Get-Date
 
@@ -341,37 +422,68 @@ try {
     New-Item -ItemType Directory -Force -Path $InstallConfigDir | Out-Null
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $InstallMaaFwLog) | Out-Null
 
-    if (Test-Path -LiteralPath $InstallInterface) {
-        Copy-Item -LiteralPath $InstallInterface -Destination (Join-Path $BackupRoot 'interface.json') -Force
-    }
-    if (Test-Path -LiteralPath $InstallConfig) {
-        Copy-Item -LiteralPath $InstallConfig -Destination (Join-Path $BackupRoot 'maa_pi_config.json') -Force
-    }
-    if (Test-Path -LiteralPath $InstallResource) {
-        Move-Item -LiteralPath $InstallResource -Destination (Join-Path $BackupRoot 'resource') -Force
-    }
+    if (Test-Path -LiteralPath $InstallInterface) { Copy-Item -LiteralPath $InstallInterface -Destination (Join-Path $BackupRoot 'interface.json') -Force }
+    if (Test-Path -LiteralPath $InstallConfig) { Copy-Item -LiteralPath $InstallConfig -Destination (Join-Path $BackupRoot 'maa_pi_config.json') -Force }
+    if (Test-Path -LiteralPath $InstallResource) { Move-Item -LiteralPath $InstallResource -Destination (Join-Path $BackupRoot 'resource') -Force }
     if (Test-Path -LiteralPath $InstallMaaFwLog) {
         Copy-Item -LiteralPath $InstallMaaFwLog -Destination $PreRunMaaFwLogPath -Force
         Remove-Item -LiteralPath $InstallMaaFwLog -Force
     }
 
-    $oldConfig = Read-JsonObjectOrEmpty -Path (Join-Path $BackupRoot 'maa_pi_config.json')
-    $runtimeInterface = New-RuntimeInterface -ExportInterfaceObj $ExportInterfaceObj -TaskEntry $TaskEntry -ResourceName $ResourceName
+    $runtimeInterface = New-RuntimeInterface -ExportInterfaceObj $ExportInterfaceObj -ControllerSourceObj $ControllerSource -TaskEntry $TaskEntry -ResourceName $ResourceName
     Write-JsonFile -Object $runtimeInterface -Path $InstallInterface
     Copy-DirectoryExact -Source $ExportResource -Destination $InstallResource
+# P2_0C_OCR_MODEL_RESOURCE_FIX_V0_1_0_START
+# Ensure Maa runtime OCR models survive the P2-0c exported-resource staging step.
+# The exported P2-0b resource currently contains pipeline/image but not model/ocr.
+$__atsOcrModelSources = @()
+try {
+    if (Get-Variable -Name ProjectRootPath -ErrorAction SilentlyContinue) {
+        $__atsOcrModelSources += (Join-Path $ProjectRootPath "assets\resource\model\ocr")
+    }
+} catch {}
+try {
+    if (Get-Variable -Name ProjectRoot -ErrorAction SilentlyContinue) {
+        $__atsResolvedProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot -ErrorAction SilentlyContinue).Path
+        if ($__atsResolvedProjectRoot) {
+            $__atsOcrModelSources += (Join-Path $__atsResolvedProjectRoot "assets\resource\model\ocr")
+        }
+    }
+} catch {}
+try {
+    $__atsOcrModelSources += (Join-Path (Get-Location).Path "assets\resource\model\ocr")
+} catch {}
+$__atsOcrModelSource = $__atsOcrModelSources | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+$__atsOcrModelTarget = Join-Path $InstallResource "model\ocr"
+if (-not $__atsOcrModelSource) {
+    throw "[P2-0c real-run wrapper] OCR model source not found. Expected assets\resource\model\ocr under project root."
+}
+New-Item -ItemType Directory -Path $__atsOcrModelTarget -Force | Out-Null
+$__atsRequiredOcrFiles = @("det.onnx", "rec.onnx", "keys.txt")
+foreach ($__atsOcrFile in $__atsRequiredOcrFiles) {
+    Copy-Item -LiteralPath (Join-Path $__atsOcrModelSource $__atsOcrFile) -Destination (Join-Path $__atsOcrModelTarget $__atsOcrFile) -Force
+    $__atsOcrTargetFile = Join-Path $__atsOcrModelTarget $__atsOcrFile
+    if (-not (Test-Path -LiteralPath $__atsOcrTargetFile)) {
+        throw "[P2-0c real-run wrapper] OCR model staging incomplete, missing: $__atsOcrTargetFile"
+    }
+}
+Write-Host "[P2-0c real-run wrapper] OCR model staged from: $__atsOcrModelSource"
+Write-Host "[P2-0c real-run wrapper] OCR model staged to: $__atsOcrModelTarget"
+# P2_0C_OCR_MODEL_RESOURCE_FIX_V0_1_0_END
+    if (-not (Test-Path -LiteralPath (Join-Path $InstallResource 'pipeline\main.json'))) {
+        throw "staging failed: install resource pipeline main missing: $(Join-Path $InstallResource 'pipeline\main.json')"
+    }
 
-    if (-not (Test-Path -LiteralPath $InstallResource)) { throw "staging failed: install resource directory missing: $InstallResource" }
-    if (-not (Test-Path -LiteralPath (Join-Path $InstallResource 'pipeline\main.json'))) { throw "staging failed: install resource pipeline main missing: $(Join-Path $InstallResource 'pipeline\main.json')" }
-
-    $newConfig = [ordered]@{}
-    if ($oldConfig.PSObject.Properties.Name -contains 'controller') { $newConfig.controller = $oldConfig.controller }
-    $newConfig.resource = $ResourceName
-    $newConfig.task = @([ordered]@{ name = $TaskEntry; option = @() })
+    $newConfig = [ordered]@{
+        controller = [ordered]@{ name = $ControllerName }
+        resource = $ResourceName
+        task = @([ordered]@{ name = $TaskEntry; option = @() })
+    }
     Write-JsonFile -Object $newConfig -Path $InstallConfig
-    $stageCompleted = $true
 
     Write-Host '[P2-0c real-run wrapper] staged exported Maa project into install root with runtime-compatible ProjectInterface.'
     Write-Host "[P2-0c real-run wrapper] runtime resource package: $ResourceName"
+    Write-Host "[P2-0c real-run wrapper] controller merged from: $($ControllerSource.path)"
     Write-Host '[P2-0c real-run wrapper] cleared MaaFW log before run to avoid stale log pollution.'
     Write-Host '[P2-0c real-run wrapper] about to run MaaPiCli -d. This may screenshot/click the configured real target.'
 
@@ -384,14 +496,12 @@ try {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
-
     $process = [System.Diagnostics.Process]::new()
     $process.StartInfo = $psi
     [void]$process.Start()
     $ranMaaPiCli = $true
     try { $process.StandardInput.WriteLine('') } catch {}
     try { $process.StandardInput.Close() } catch {}
-
     $completed = $process.WaitForExit($TimeoutSeconds * 1000)
     if (-not $completed) {
         $timedOut = $true
@@ -401,15 +511,11 @@ try {
         $timedOut = $false
         $exitCode = $process.ExitCode
     }
-
     $stdout = $process.StandardOutput.ReadToEnd()
     $stderr = $process.StandardError.ReadToEnd()
     if ($stdout) { $stdout | Set-Content -LiteralPath $StdoutPath -Encoding UTF8 } else { '' | Set-Content -LiteralPath $StdoutPath -Encoding UTF8 }
     if ($stderr) { $stderr | Set-Content -LiteralPath $StderrPath -Encoding UTF8 } else { '' | Set-Content -LiteralPath $StderrPath -Encoding UTF8 }
-
-    if (Test-Path -LiteralPath $InstallMaaFwLog) {
-        Copy-Item -LiteralPath $InstallMaaFwLog -Destination $CopiedMaaFwLogPath -Force
-    }
+    if (Test-Path -LiteralPath $InstallMaaFwLog) { Copy-Item -LiteralPath $InstallMaaFwLog -Destination $CopiedMaaFwLogPath -Force }
 }
 finally {
     if ($restoreAttemptNeeded -and -not $KeepStagedFilesOnFailure) {
@@ -430,12 +536,15 @@ $importantLogLines = Find-ImportantLogLines -LogPath $CopiedMaaFwLogPath
 $status = if ($timedOut) { 'timeout' } elseif ($exitCode -eq 0) { 'process_exit_0_check_maafw_log' } else { 'process_nonzero_check_maafw_log' }
 $judgement = Get-RunJudgement -LogPath $CopiedMaaFwLogPath -ExitCode $exitCode -TimedOut $timedOut
 $finishedAt = Get-Date
+
 $summary = [ordered]@{
     status = $status
     judgement = $judgement
     ran_maapicli = $ranMaaPiCli
     ran_real_maa = $ranMaaPiCli
     did_ui_validation = $false
+    controller_name = $ControllerName
+    controller_source = $ControllerSource.path
     started_at = $startedAt.ToString('s')
     finished_at = $finishedAt.ToString('s')
     timeout_seconds = $TimeoutSeconds
@@ -459,6 +568,7 @@ Write-Host "[P2-0c real-run wrapper] judgement: $judgement"
 Write-Host "[P2-0c real-run wrapper] ran MaaPiCli: $ranMaaPiCli"
 Write-Host "[P2-0c real-run wrapper] ran real Maa: $ranMaaPiCli"
 Write-Host '[P2-0c real-run wrapper] did UI validation: no'
+Write-Host "[P2-0c real-run wrapper] controller: $ControllerName"
 Write-Host "[P2-0c real-run wrapper] exit code: $exitCode"
 Write-Host "[P2-0c real-run wrapper] timed out: $timedOut"
 Write-Host "[P2-0c real-run wrapper] summary: $SummaryPath"
@@ -472,6 +582,7 @@ if ($restoreErrors.Count -gt 0) {
 }
 if ($importantLogLines.Count -gt 0) {
     Write-Host '[P2-0c real-run wrapper] important MaaFW log lines:'
-    $importantLogLines | Select-Object -First 40 | ForEach-Object { Write-Host $_ }
+    $importantLogLines | Select-Object -First 60 | ForEach-Object { Write-Host $_ }
 }
 exit $exitCode
+

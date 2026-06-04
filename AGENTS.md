@@ -68,8 +68,8 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 ```text
 当前阶段：P2
 当前工作包：P2-0：Maa Pipeline 草稿导出 / 最小回放路线
-当前小节：P2-0b Freeze Docs
-当前代码包版本：p2_0b_project_skeleton_exporter v0.1.1
+当前小节：P2-0 Freeze Docs
+当前代码包版本：P2-0c 临时 real-run wrapper / OCR patch 组合
 ```
 
 ## 当前阶段限制
@@ -78,9 +78,9 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 
 当前工作包是 P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
 
-当前小节是 P2-0b Freeze Docs。
+当前小节是 P2-0 Freeze Docs。
 
-当前代码包版本是 `p2_0b_project_skeleton_exporter v0.1.1`。不要把 `v0.1.1` 当成阶段名。
+当前代码包版本是 P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当成阶段名。
 
 P2-0a：Pipeline 草稿导出已经通过 Output Review。
 
@@ -101,7 +101,13 @@ P2-0b 检查结论：
 - 2 个模板图已复制到 `resource/image/ats_templates`
 - Warnings: none
 
-下一小节是 P2-0c：MaaPiCli happy path 回放。P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。
+P2-0c：MaaPiCli happy path 回放已通过，成功 run 路径：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943\p2_0c\real_run\20260604_225051
+```
+
+P2-0 可以冻结结束。后续不要把 P2-0c happy path 成功解释为广告 / 弹窗 / 异常分支已支持。
 
 P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。
 

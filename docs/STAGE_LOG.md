@@ -356,3 +356,49 @@ P2-0b 检查结论：
 下一小节是 P2-0c：MaaPiCli happy path 回放。
 
 P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。
+
+## 2026-06-04 P2-0c happy path 通过，P2-0 可冻结
+
+当前阶段：P2。
+
+当前工作包：P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+
+当前小节：P2-0 Freeze Docs。
+
+已确认：
+
+- P2-0a Output Review 已通过
+- P2-0b Output Review 和 Freeze Docs 已完成
+- P2-0c happy path 已通过
+- P2-0 可以冻结结束
+
+成功 run 路径：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943\p2_0c\real_run\20260604_225051
+```
+
+关键结果：
+
+- `p2_0c_run_happy_path.ps1` 输出 `judgement: happy_path_succeeded_current_ats`
+- ran MaaPiCli: True
+- ran real Maa: True
+- `AllowRealWindowClick` 已使用
+- `Resource.Loading.Succeeded`
+- `Tasker.Task.Starting` entry=`ATS_Start`
+- OCR model staged from `assets\resource\model\ocr`
+- OCR model staged to `install\resource\model\ocr`
+
+本次通过依赖临时 OCR patch：
+
+- `trace_20260602_215943` 的 `p2_0b\maa_project\resource\pipeline\main.json` 中，`ATS_Click_002_step_002` / `ATS_Click_005_step_005` 被临时改为 OCR。
+- `tools\p2_0c_run_happy_path.ps1` 已加入 OCR model staging 修复，把 `assets\resource\model\ocr` 复制到 `install\resource\model\ocr`。
+
+技术债：
+
+- P1-B 尚无 OCR enrichment
+- P2-0a exporter 尚不会自动根据 OCR 候选导出 OCR
+- P2-0b exporter 尚未正式导出 `resource\model\ocr`
+- 当前 P2-0c 成功是 happy path 成功，不代表广告 / 弹窗 / 异常分支已支持
+
+限制：后续仍不要擅自运行 MaaPiCli，不要点击真实窗口，不做 UI 验证，不 git add/commit/push。

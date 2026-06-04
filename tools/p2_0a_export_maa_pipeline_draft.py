@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
-VERSION = "p2-0a-draft-exporter-v1"
+VERSION = "p2_0a_exporter v0.1.1"  # P2_0A_ROI_RUNTIME_SAFETY_V0_1_1
 
 
 class ExportError(Exception):
@@ -222,8 +222,17 @@ def pick_locator(element: Dict[str, Any]) -> Tuple[str, Dict[str, Any], List[str
             "action": "Click",
             "target": True,
         }
+        # P2_0A_ROI_RUNTIME_SAFETY_V0_1_1
+        # Recorder/P1-B ROI may be stored in raw window coordinates, while Maa runtime
+        # recognition uses the controller-resized screenshot coordinate system.
+        # Until coordinate scaling is implemented, do not export TemplateMatch ROI.
+        # Full-screen template matching is less precise but avoids runtime
+        # "failed to get rois" when stale/raw ROI is outside the Maa image.
         if roi:
-            node["roi"] = roi
+            warnings.append(
+                "dropped TemplateMatch roi for P2-0c runtime safety; "
+                "ROI coordinate scaling is not implemented yet"
+            )
         return "TemplateMatch", node, warnings
 
     if point:

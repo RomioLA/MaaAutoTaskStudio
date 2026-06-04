@@ -8,13 +8,32 @@
 
 已通过小节：P2-0b：Maa 项目骨架导出。
 
-当前小节：P2-0b Freeze Docs。
+已通过小节：P2-0c：MaaPiCli happy path 回放。
 
-当前代码包版本：`p2_0b_project_skeleton_exporter v0.1.1`。不要把 `v0.1.1` 当成阶段名，也不要写“P2-0b v1 阶段”。
+当前小节：P2-0 Freeze Docs。
 
-下一步：P2-0 的 P2-0c 小节：MaaPiCli happy path 回放。
+当前代码包版本：P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当成阶段名。
 
-最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 已通过。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
+下一步：冻结 P2-0，随后规划 P1-B OCR enrichment / P2 exporter 正式化 / P2-1 边界。
+
+最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 可以冻结结束。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
+
+P2-0c 成功 run：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943\p2_0c\real_run\20260604_225051
+```
+
+关键结果：
+
+- `p2_0c_run_happy_path.ps1` 输出 `judgement: happy_path_succeeded_current_ats`
+- ran MaaPiCli: True
+- ran real Maa: True
+- `AllowRealWindowClick` 已使用
+- `Resource.Loading.Succeeded`
+- `Tasker.Task.Starting` entry=`ATS_Start`
+- OCR model staged from `assets\resource\model\ocr`
+- OCR model staged to `install\resource\model\ocr`
 
 P2-0b 已生成最小 Maa 项目骨架：
 
@@ -34,9 +53,20 @@ P2-0b 检查结论：
 - `$schema` / metadata 没有被当成 Maa 节点
 - 2 个模板图已复制到 `resource/image/ats_templates`
 - Warnings: none
-- 本轮没有运行 MaaPiCli、没有运行真实 Maa、没有 UI 验证
 
-P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。后续只能做文件级导出和静态检查；不要运行真实 Maa，不要运行 MaaPiCli，不要做 UI 验证，不要点击真实雷神 / vivo 窗口。
+P2-0c 通过依赖临时 OCR patch：
+
+- `trace_20260602_215943` 的 `p2_0b\maa_project\resource\pipeline\main.json` 中，`ATS_Click_002_step_002` / `ATS_Click_005_step_005` 被临时改为 OCR。
+- `tools\p2_0c_run_happy_path.ps1` 已加入 OCR model staging 修复，把 `assets\resource\model\ocr` 复制到 `install\resource\model\ocr`。
+
+技术债：
+
+- P1-B 尚无 OCR enrichment。
+- P2-0a exporter 尚不会自动根据 OCR 候选导出 OCR。
+- P2-0b exporter 尚未正式导出 `resource\model\ocr`。
+- 当前 P2-0c 成功是 happy path 成功，不代表广告 / 弹窗 / 异常分支已支持。
+
+P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。P2-0 已达到最小回放路线验证目标，可以冻结结束；后续真实 Maa 运行仍需用户明确批准。
 
 ## 已完成
 
@@ -132,19 +162,18 @@ trace_20260603_100442: [OK] P1-B swipe validation passed: 6 element(s), 0 gestur
 
 ## 当前下一步优先级
 
-### 1. P2-0c MaaPiCli happy path 回放
+### 1. P2-0 Freeze 后收尾
 
-下一步建议是 P2-0 的 P2-0c 小节：MaaPiCli happy path 回放。
+下一步建议先冻结 P2-0，不要继续在 P2-0 内扩大范围。
 
-P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。
+优先事项：
 
-P2-0c 前置讨论至少包括：
-
-- 是否允许运行 MaaPiCli
-- 是否允许真实 Maa happy path 回放
-- 运行目录、输入项目骨架和日志路径
-- 失败时是否立即停止
-- 是否禁止点击真实雷神 / vivo 窗口，或是否允许限定窗口范围
+- 整理 GitHub 提交前边界
+- 明确 P2-0 成功依赖的临时 OCR patch
+- 规划 P1-B OCR enrichment 小补丁
+- 规划 P2-0a exporter OCR 正式导出
+- 规划 P2-0b exporter 正式导出 `resource\model\ocr`
+- 进入 P2-1 前先定义广告 / 弹窗 / 异常分支范围
 
 基准输入：
 
@@ -157,7 +186,7 @@ traces\trace_20260602_215943\p2_0b\maa_project_export_report.md
 
 P2-0a 的上游基准 trace 仍是 `trace_20260602_215943`。`trace_20260603_100442` 只作为 click-only 样本，不要求包含 gestures。
 
-在用户批准 P2-0c 风险边界之前，不运行真实 Maa，不运行 MaaPiCli，不做 UI 验证，不点击真实窗口。
+除非用户再次明确批准，不运行真实 Maa，不运行 MaaPiCli，不做 UI 验证，不点击真实窗口。
 
 ### 2. Backlog：滚轮 / 截图遮挡
 
@@ -180,8 +209,8 @@ Codex 可以做这些纯文件级检查：
 
 用户优先手动测试：
 
-- P2-0a 文件级草稿是否能从 P1-B 基准 trace 生成
-- 生成文件是否可读、可解析、字段是否来自 P1-B 输出
+- 检查 P2-0 Freeze 文档是否准确
+- 检查临时 OCR patch 与后续技术债是否写清楚
 - 暂时不要运行真实 Maa
 - 暂时不要运行 MaaPiCli
 
@@ -194,6 +223,7 @@ Codex 可以做这些纯文件级检查：
 - 不要运行真实 Maa
 - 不要运行 MaaPiCli
 - 不要做真实 Maa 运行
+- 不要把 P2-0c happy path 成功解释为广告 / 弹窗 / 异常分支已支持
 - 不要点击真实雷神窗口
 - 不要点击真实 vivo 投屏窗口
 - 不要做条件分支
