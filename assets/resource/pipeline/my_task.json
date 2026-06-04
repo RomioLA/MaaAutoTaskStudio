@@ -1,0 +1,93 @@
+﻿{
+    "LeigodBoostMvpTask": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "LeigodBoostAlreadyAccelerated",
+            "LeigodBoostSelectNikke",
+            "LeigodBoostClickStart"
+        ]
+    },
+    "LeigodBoostAlreadyAccelerated": {
+        "recognition": "OCR",
+        "expected": [
+            "已加速|加速中|暂停时长|启动完成"
+        ],
+        "threshold": 0.3,
+        "order_by": "Expected",
+        "action": "DoNothing",
+        "timeout": 5000,
+        "rate_limit": 1000
+    },
+    "LeigodBoostSelectNikke": {
+        "recognition": "OCR",
+        "roi": [
+            0,
+            170,
+            240,
+            170
+        ],
+        "expected": [
+            "妮姬|胜利女神|NIKKE"
+        ],
+        "threshold": 0.3,
+        "order_by": "Expected",
+        "action": "Click",
+        "timeout": 8000,
+        "rate_limit": 1000,
+        "next": [
+            "LeigodBoostAlreadyAccelerated",
+            "LeigodBoostClickStart"
+        ]
+    },
+    "LeigodBoostClickStart": {
+        "recognition": "OCR",
+        "expected": [
+            "^(开始加速|加速)$",
+            "寮.*濮.*姞.*閫"
+        ],
+        "threshold": 0.3,
+        "order_by": "Expected",
+        "action": "Click",
+        "timeout": 8000,
+        "rate_limit": 1000,
+        "next": [
+            "LeigodBoostWaitAccelerated"
+        ]
+    },
+    "LeigodBoostWaitAccelerated": {
+        "recognition": "OCR",
+        "expected": [
+            "已加速|加速中|暂停时长|启动完成"
+        ],
+        "threshold": 0.3,
+        "order_by": "Expected",
+        "action": "DoNothing",
+        "timeout": 12000,
+        "rate_limit": 1000
+    },
+    "LeigodWin32SmokeTask": {
+        "recognition": "DirectHit",
+        "action": "DoNothing"
+    },
+"NotepadTemplateSmokeTask": {
+        "recognition": "TemplateMatch",
+        "template": "notepad_maa_smoke_123.png",
+        "threshold": 0.85,
+        "action": "DoNothing"
+    },
+"Win32SmokeTask": {
+        "recognition": "DirectHit",
+        "action": "DoNothing"
+    },
+"MyTask1": {},
+    "MyTask2": {},
+    "MyTask3": {},
+    "MyTask4": {
+        "recognition": "Custom",
+        "custom_recognition": "my_reco_222",
+        "action": "Custom",
+        "custom_action": "my_action_111"
+    },
+    "OcrTask": {}
+}
