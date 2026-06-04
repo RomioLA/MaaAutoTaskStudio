@@ -1,4 +1,4 @@
-# MaaLeigodMvp
+# MaaAutoTaskStudio
 
 这是 AutoTaskStudio 的 MaaFramework 本地实验项目，基于 MaaPracticeBoilerplate 和 MaaFramework Windows 运行包做最小验证。
 
