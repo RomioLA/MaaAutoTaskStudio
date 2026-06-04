@@ -76,9 +76,9 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 
 当前阶段是 P2。
 
-当前工作包是 P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+当前工作包是 P2-1：录入能力覆盖 / Input Coverage Audit。
 
-当前小节是 P2-0 Freeze Docs。
+当前小节是 P2-1 Input Coverage Audit 准备。
 
 当前代码包版本是 P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当成阶段名。
 
@@ -107,22 +107,32 @@ P2-0c：MaaPiCli happy path 回放已通过，成功 run 路径：
 D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943\p2_0c\real_run\20260604_225051
 ```
 
-P2-0 可以冻结结束。后续不要把 P2-0c happy path 成功解释为广告 / 弹窗 / 异常分支已支持。
+P2-0 已完成 Freeze 文档收尾，可以冻结结束。后续不要把 P2-0c happy path 成功解释为广告 / 弹窗 / 异常分支已支持。
 
 P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。
 
+当前下一步优先做 P2-1 Input Coverage Audit：使用 `D:\codex\MaaLab\MaaLeigodMvp\tools\test_targets\input_coverage_target` 的 `autotaskstudio_input_target v0.1.3` 录一次完整 trace，明确哪些动作进入 `events.jsonl`，哪些进入 `steps_p1b.json`，哪些丢失，哪些只有截图证据但没有结构化数据。非代码打开方式是双击 `open_input_target.cmd`。
+
 当前仍不要运行真实 Maa，不要运行 MaaPiCli，不要做 UI 验证，不要点击真实雷神 / vivo 窗口。
 
-P2-0 当前暂时不做：
+当前暂时不做：
 
+- 不继续扩展 P2-0
+- 不进入 P3
+- 不做 AI 自动修复
+- 不处理广告 / 弹窗 / 异常分支
 - 不做真实 Maa 运行
-- 不做条件分支
-- 不做倒计时
-- 不做多页面状态
-- 不做复杂识别测试
-- 不接 OCR 模型
-- 不做多后端
-- 不重构 recorder 主流程
+- 不做 UI 自动验证
+- 不 git add / commit / push
+
+新的 P2 结构：
+
+- P2-0：Maa 最小回放路线，已完成并冻结。
+- P2-1：录入能力覆盖，下一步优先做。
+- P2-2：Pipeline Quality Plan + AI 辅助完善。
+- P2-3：高质量 Maa Pipeline 导出。
+- P2-4：失败证据与诊断；旧 P2 后半段移动到这里，不是取消。
+- P3：AI 基于 P2-4 的 `failure_report` 提修复建议，用户确认后才写回。
 
 ## UI 验证规则
 

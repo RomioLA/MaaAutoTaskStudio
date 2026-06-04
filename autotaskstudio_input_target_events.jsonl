@@ -1,0 +1,41 @@
+{"ts": "2026-06-04T23:39:25.909", "event_type": "app_started", "title": "AutoTaskStudio Input Coverage Target v0.1.0"}
+{"ts": "2026-06-04T23:39:33.986", "event_type": "double_click_button", "status": "A2 双击成功"}
+{"ts": "2026-06-04T23:39:35.086", "event_type": "right_click_button", "status": "A3 右键成功"}
+{"ts": "2026-06-04T23:39:36.572", "event_type": "click_button", "status": "A1 普通点击成功"}
+{"ts": "2026-06-04T23:39:37.609", "event_type": "long_press_start"}
+{"ts": "2026-06-04T23:39:38.936", "event_type": "long_press_success", "status": "A4 长按成功：1.32s", "duration": 1.3220701217651367}
+{"ts": "2026-06-04T23:39:40.040", "event_type": "long_press_start"}
+{"ts": "2026-06-04T23:39:40.949", "event_type": "long_press_short", "status": "A4 按住时间太短：0.90s", "duration": 0.9040992259979248}
+{"ts": "2026-06-04T23:39:50.834", "event_type": "wait_started", "status": "B3 开始等待 2 秒"}
+{"ts": "2026-06-04T23:39:52.849", "event_type": "wait_finished", "status": "B4 等待完成文字已出现"}
+{"ts": "2026-06-04T23:39:59.210", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.240", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.269", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.297", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.622", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.649", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.671", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:39:59.694", "event_type": "wheel", "delta": -120}
+{"ts": "2026-06-04T23:40:00.023", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.038", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.055", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.082", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.135", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.383", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.420", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.440", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:00.469", "event_type": "wheel", "delta": 120}
+{"ts": "2026-06-04T23:40:07.458", "event_type": "drag_start", "x": 75, "y": 94}
+{"ts": "2026-06-04T23:40:08.611", "event_type": "drag_success", "status": "D1 拖拽成功", "center_x": 372.0, "center_y": 90.0}
+{"ts": "2026-06-04T23:40:11.089", "event_type": "drag_start", "x": 367, "y": 102}
+{"ts": "2026-06-04T23:40:11.679", "event_type": "drag_miss", "status": "D1 拖拽未到目标区", "center_x": 73.0, "center_y": 68.0}
+{"ts": "2026-06-04T23:40:12.139", "event_type": "drag_start", "x": 74, "y": 68}
+{"ts": "2026-06-04T23:40:12.559", "event_type": "drag_miss", "status": "D1 拖拽未到目标区", "center_x": 68.0, "center_y": 82.0}
+{"ts": "2026-06-04T23:40:12.750", "event_type": "drag_start", "x": 85, "y": 78}
+{"ts": "2026-06-04T23:40:14.376", "event_type": "drag_miss", "status": "D1 拖拽未到目标区", "center_x": 61.0, "center_y": 86.0}
+{"ts": "2026-06-04T23:40:17.158", "event_type": "drag_start", "x": 72, "y": 78}
+{"ts": "2026-06-04T23:40:18.565", "event_type": "drag_miss", "status": "D1 拖拽未到目标区", "center_x": 59.0, "center_y": 85.0}
+{"ts": "2026-06-04T23:40:19.412", "event_type": "checkbox", "status": "E1 勾选状态：True", "checked": true}
+{"ts": "2026-06-04T23:40:20.019", "event_type": "checkbox", "status": "E1 勾选状态：False", "checked": false}
+{"ts": "2026-06-04T23:40:23.288", "event_type": "radio", "status": "单选：B", "value": "B"}
+{"ts": "2026-06-04T23:40:24.142", "event_type": "radio", "status": "单选：A", "value": "A"}

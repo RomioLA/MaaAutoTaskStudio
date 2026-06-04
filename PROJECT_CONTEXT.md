@@ -28,7 +28,7 @@ D:\codex\MaaLab\MaaLeigodMvp
 
 当前阶段：P2。
 
-当前工作包：P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+当前工作包：P2-1：录入能力覆盖 / Input Coverage Audit。
 
 已通过小节：P2-0a：Pipeline 草稿导出。
 
@@ -36,13 +36,13 @@ D:\codex\MaaLab\MaaLeigodMvp
 
 已通过小节：P2-0c：MaaPiCli happy path 回放。
 
-当前小节：P2-0 Freeze Docs。
+当前小节：P2-1 Input Coverage Audit 准备。
 
 当前代码包版本：P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当成阶段名。
 
 P2-0a / P2-0b / P2-0c 不是独立大阶段，只是 P2-0 内部小节。代码包版本使用 `v0.1.0` / `v0.1.1` / `v0.2.0` 这类版本号，不能写成“P2-0b v1 阶段”。
 
-最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 可以冻结结束。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace，`trace_20260603_100442` 是 click-only 样本。
+最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 已完成 Freeze 文档收尾，可以冻结结束。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace，`trace_20260603_100442` 是 click-only 样本。
 
 P2-0c 成功 run 路径：
 
@@ -103,7 +103,63 @@ P2-0c 通过依赖临时 OCR patch：
 - P2-0b exporter 尚未正式导出 `resource\model\ocr`。
 - 当前 P2-0c 成功是 happy path 成功，不代表广告 / 弹窗 / 异常分支已支持。
 
-下一步不应继续扩大 P2-0；建议先冻结 P2-0，再规划 P2-1 或补齐 P1-B OCR enrichment / P2 exporter 技术债。
+下一步不应继续扩大 P2-0；新的 P2 主线从 P2-1 Input Coverage Audit 开始。
+
+## 新 P2 主线
+
+P2 目标改为：
+
+```text
+录一遍，能自动生成一个有基本判断力、可解释、可继续编辑的 Maa Pipeline 初稿。
+```
+
+P2-0：Maa 最小回放路线。
+
+- 状态：已完成并冻结。
+- 目标：证明录制结果可以变成 Maa 项目，并且 MaaPiCli 能跑通一次 happy path。
+- 保留历史记录，不继续扩展 P2-0。
+
+P2-1：录入能力覆盖。
+
+- 状态：下一步优先做。
+- 目标：用户做了什么，Recorder 至少要完整记录下来。
+- 覆盖：click、double click、right click、long press、drag/swipe、wheel/scroll、text input、wait/时间间隔、hotkey、窗口前台/窗口信息、截图/crop/点击前后截图。
+- 验收标的：使用本地测试靶场 `autotaskstudio_input_target v0.1.3` 录一次完整 trace，然后做 Input Coverage Audit。
+- 测试靶场路径：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\tools\test_targets\input_coverage_target
+```
+
+- 非代码打开方式：双击 `open_input_target.cmd`。
+- 成功标准：明确哪些动作进入 `events.jsonl`，哪些进入 `steps_p1b.json`，哪些丢失，哪些只有截图证据但没有结构化数据。
+
+P2-2：Pipeline Quality Plan + AI 辅助完善。
+
+- 目标：把录入结果转成 `pipeline_plan.json`，而不是直接从 click/crop 硬转 Maa JSON。
+- `pipeline_plan.json` 需要包含 action、target、OCR 候选、Template 候选、fixed_point 兜底、页面变化幅度、confirm 候选、confidence、reason、needs_review。
+- AI 只能作为 Pipeline 计划审稿人 / 优化顾问：可以建议 OCR 还是 TemplateMatch、是否拆成 Wait + Click、confirm 文字、节点命名、低置信度和人工确认标记；不能替代事实记录、不能直接控制窗口、不能无确认写回。
+
+P2-3：高质量 Maa Pipeline 导出。
+
+- 目标：从 `pipeline_plan.json` 导出 Maa Pipeline，而不是从 click/crop 直接硬转。
+- 覆盖 OCR 节点、TemplateMatch 节点、fixed_point / DirectHit 兜底、ROI、timeout、post_delay、confirm 候选、`resource/model/ocr` 正式导出、image/template 资源导出、节点命名、reason/report。
+- 先用测试靶场验证，再用雷神小流程复测。
+
+P2-4：失败证据与诊断。
+
+- 状态：旧 P2 后半段移动到这里，不是取消。
+- 目标：跑坏了知道为什么坏。
+- 覆盖失败时保存截图、日志、step id、识别结果、点击前后变化、失败分类。
+- 失败分类包括：识别失败、点击失败、跳转失败、等待超时、窗口/权限问题。
+- 输出 `failure_report.json` / `failure_report.md`。
+- P2-4 是 P3 的入口。
+
+P3：
+
+- AI 基于 P2-4 的 `failure_report` 修稳。
+- AI 看失败证据，提出 ROI、expected、等待、拆节点、on_error、重试策略等修复建议。
+- 用户确认后才写回。
 
 ## 已完成：P1-A Recorder MVP
 
@@ -292,7 +348,7 @@ Codex：
 - vivo trace 已证明存在滑动操作；只按 click 处理会把滑动误识别成点击。
 - 部分元素或 gesture 名称仍为空，但当前用户判断可以先接受，不需要为补名字拖住闭环。
 - 如果直接做 Maa Pipeline、条件分支、倒计时或多页面状态，容易扩大范围并消耗额度。
-- P2-0 可以冻结结束；下一步不要直接扩展完整 P2，先处理 OCR enrichment / exporter 正式化 / 异常分支规划。
+- P2-0 已冻结结束；下一步不要继续扩展 P2-0，优先做 P2-1 Input Coverage Audit。
 - Backlog：录制器还不支持鼠标滚轮，需要后续支持 `wheel` / `scroll_up` / `scroll_down`。
 - Backlog：截图时可能被其他窗口覆盖，需要后续加入“注视模式 / 保持目标窗口置前模式”，默认打开，避免目标窗口被遮挡。
 - 雷神/vivo 录制类验证通常需要管理员 PowerShell；但 UI 级验证默认应由用户手动做。
@@ -300,18 +356,22 @@ Codex：
 
 ## 下一步
 
-优先做 P2-0 Freeze 后的收尾规划。
+优先做 P2-1 Input Coverage Audit。
 
 建议下一步：
 
-- 冻结 P2-0，整理提交前文件边界
-- 规划 P1-B OCR enrichment 小补丁
-- 规划 P2-0a OCR 导出正式化
-- 规划 P2-0b 正式导出 `resource\model\ocr`
-- 规划 P2-1 前先定义广告 / 弹窗 / 异常分支边界
+- 使用本地测试靶场 `D:\codex\MaaLab\MaaLeigodMvp\tools\test_targets\input_coverage_target`
+- 用户双击 `open_input_target.cmd` 打开 `autotaskstudio_input_target v0.1.3`
+- 录一次完整 trace
+- 做 Input Coverage Audit
+- 明确哪些动作进入 `events.jsonl`
+- 明确哪些动作进入 `steps_p1b.json`
+- 明确哪些动作丢失
+- 明确哪些动作只有截图证据但没有结构化数据
 - 不运行真实 Maa
 - 不运行 MaaPiCli
 - 不做 UI 验证或点击真实窗口
+- 不处理广告 / 弹窗 / 异常分支
 
 当前仍不要运行真实 Maa，不要做 UI 验证。
 

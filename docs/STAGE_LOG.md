@@ -402,3 +402,82 @@ D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943\p2_0c\real_run\2026060
 - 当前 P2-0c 成功是 happy path 成功，不代表广告 / 弹窗 / 异常分支已支持
 
 限制：后续仍不要擅自运行 MaaPiCli，不要点击真实窗口，不做 UI 验证，不 git add/commit/push。
+
+## 2026-06-05 P2-0 冻结结束，P2 主线重排到 P2-1
+
+当前阶段：P2。
+
+当前工作包：P2-1：录入能力覆盖 / Input Coverage Audit。
+
+当前小节：P2-1 Input Coverage Audit 准备。
+
+P2-0 状态：已完成并冻结。
+
+已确认：
+
+- P1-B 已可冻结
+- P2-0a Output Review 已通过
+- P2-0b Output Review 和 Freeze Docs 已完成
+- P2-0c MaaPiCli happy path 已通过
+- P2-0 已完成 Freeze 文档收尾，可以冻结结束
+
+P2-0c 成功 run 路径：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943\p2_0c\real_run\20260604_225051
+```
+
+P2-0c 成功结果：
+
+- `judgement: happy_path_succeeded_current_ats`
+- ran MaaPiCli: True
+- ran real Maa: True
+- `Resource.Loading.Succeeded`
+- `Tasker.Task.Starting` entry=`ATS_Start`
+- OCR model staged from `assets\resource\model\ocr`
+- OCR model staged to `install\resource\model\ocr`
+
+P2-0c 临时修复和技术债：
+
+- `trace_20260602_215943` 的 `p2_0b\maa_project\resource\pipeline\main.json` 中，`ATS_Click_002_step_002` / `ATS_Click_005_step_005` 被临时改为 OCR。
+- `tools\p2_0c_run_happy_path.ps1` 已加入 OCR model staging 修复。
+- P1-B 尚无 OCR enrichment。
+- P2-0a exporter 尚不会自动根据 OCR 候选导出 OCR。
+- P2-0b exporter 尚未正式导出 `resource\model\ocr`。
+- P2-0c 成功只是 happy path，不代表广告 / 弹窗 / 异常分支已支持。
+
+新的 P2 目标：
+
+```text
+录一遍，能自动生成一个有基本判断力、可解释、可继续编辑的 Maa Pipeline 初稿。
+```
+
+新的 P2 结构：
+
+- P2-0：Maa 最小回放路线，已完成并冻结。
+- P2-1：录入能力覆盖，下一步优先做。
+- P2-2：Pipeline Quality Plan + AI 辅助完善。
+- P2-3：高质量 Maa Pipeline 导出。
+- P2-4：失败证据与诊断；旧 P2 后半段移动到这里，不是取消。
+- P3：AI 基于 P2-4 的 `failure_report` 提修复建议，用户确认后才写回。
+
+P2-1 验收标的：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\tools\test_targets\input_coverage_target
+```
+
+非代码打开方式：
+
+```text
+双击 open_input_target.cmd
+```
+
+P2-1 成功标准：
+
+- 明确哪些动作进入 `events.jsonl`
+- 明确哪些动作进入 `steps_p1b.json`
+- 明确哪些动作丢失
+- 明确哪些动作只有截图证据但没有结构化数据
+
+本轮只更新文档，没有修改代码，没有运行 MaaPiCli，没有点击真实窗口，没有做 UI 自动验证，没有 git add / commit / push。

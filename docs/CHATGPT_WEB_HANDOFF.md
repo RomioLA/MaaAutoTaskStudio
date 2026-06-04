@@ -64,10 +64,10 @@ P1-A 已验证：
 P2。
 
 当前工作包：
-P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+P2-1：录入能力覆盖 / Input Coverage Audit。
 
 当前小节：
-P2-0 Freeze Docs。已通过 P2-0a：Pipeline 草稿导出；已通过 P2-0b：Maa 项目骨架导出；已通过 P2-0c：MaaPiCli happy path 回放。
+P2-1 Input Coverage Audit 准备。P2-0 已完成 Freeze 文档收尾，可以冻结结束。
 
 当前代码包版本：
 P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当成阶段名。
@@ -76,7 +76,7 @@ P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当�
 P2 是项目阶段，P2-0 是工作包，P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。代码包版本使用 v0.1.0 / v0.1.1 / v0.2.0 这类版本号，不能和阶段名混叫。
 
 最新结论：
-P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成。P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 可以冻结结束。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
+P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成。P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 已完成 Freeze 文档收尾，可以冻结结束。下一步优先做 P2-1 Input Coverage Audit。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
 
 新 trace：
 D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943
@@ -136,7 +136,25 @@ P2-0c happy path 已通过：
 - P2-0b exporter 尚未正式导出 `resource\model\ocr`
 - 当前 P2-0c 成功是 happy path 成功，不代表广告 / 弹窗 / 异常分支已支持
 
-P2-0 可以冻结结束。后续不要擅自运行 MaaPiCli，不要点击真实窗口，不做 UI 验证。
+P2-0 已冻结结束。后续不要擅自运行 MaaPiCli，不要点击真实窗口，不做 UI 验证。
+
+新的 P2 目标：
+录一遍，能自动生成一个有基本判断力、可解释、可继续编辑的 Maa Pipeline 初稿。
+
+新的 P2 结构：
+- P2-0：Maa 最小回放路线，已完成并冻结
+- P2-1：录入能力覆盖，下一步优先做
+- P2-2：Pipeline Quality Plan + AI 辅助完善，把录入结果转成 pipeline_plan.json
+- P2-3：高质量 Maa Pipeline 导出，从 pipeline_plan.json 导出 Maa Pipeline
+- P2-4：失败证据与诊断；旧 P2 后半段移动到这里，不是取消
+- P3：AI 基于 P2-4 的 failure_report 提修复建议，用户确认后才写回
+
+P2-1 Input Coverage Audit：
+- 目标：用户做了什么，Recorder 至少要完整记录下来
+- 覆盖 click、double click、right click、long press、drag/swipe、wheel/scroll、text input、wait/时间间隔、hotkey、窗口前台/窗口信息、截图/crop/点击前后截图
+- 测试靶场路径：D:\codex\MaaLab\MaaLeigodMvp\tools\test_targets\input_coverage_target
+- 非代码打开方式：双击 open_input_target.cmd
+- 验收标准：明确哪些动作进入 events.jsonl，哪些进入 steps_p1b.json，哪些丢失，哪些只有截图证据但没有结构化数据
 
 P1-B 已跑通：
 - 原始 click / crop / review 流程
@@ -166,14 +184,13 @@ P1-B 暂时不做：
 - 不重构 recorder 主流程
 
 下一步优先做：
-P2-0 Freeze 后的收尾规划。
+P2-1 Input Coverage Audit。
 
 下一步建议：
-- 整理 GitHub 提交前边界
-- 规划 P1-B OCR enrichment 小补丁
-- 规划 P2-0a exporter OCR 正式导出
-- 规划 P2-0b exporter 正式导出 `resource\model\ocr`
-- 进入 P2-1 前先定义广告 / 弹窗 / 异常分支范围
+- 使用本地测试靶场 autotaskstudio_input_target v0.1.3 录一次完整 trace
+- 做 Input Coverage Audit
+- 输出动作覆盖矩阵：events.jsonl / steps_p1b.json / 丢失 / 只有截图证据
+- 保留 P2-0 临时 OCR patch 和 exporter 技术债，但不要继续扩展 P2-0
 - 不运行真实 Maa
 - 不运行 MaaPiCli
 - 不做 UI 验证
@@ -212,7 +229,7 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 - 优先保留可运行状态
 - 失败时保留日志，不要盲目连改多版
 
-你这次应该优先帮助我做 P2-0 Freeze 后的收尾规划，或者处理 P1-B OCR enrichment / P2 exporter 正式化技术债。不要擅自运行真实 Maa，不要擅自运行 MaaPiCli，不要做 UI 验证，不要点击真实窗口。
+你这次应该优先帮助我做 P2-1 Input Coverage Audit 的计划、文档或文件级工具准备。不要继续扩展 P2-0，不进入 P3，不做 AI 自动修复，不处理广告 / 弹窗 / 异常分支，不擅自运行真实 Maa，不擅自运行 MaaPiCli，不做 UI 验证，不点击真实窗口。
 
 阶段命名与版本命名规则：
 - P0 / P1 / P2 / P3 / P4 是项目阶段
@@ -234,7 +251,7 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 3. 已完成内容
 4. 当前下一步
 5. Codex / 网页 ChatGPT / 用户三方分工
-6. P2-0 已通过 happy path，可冻结结束；后续真实 Maa 运行仍需用户明确批准，不擅自运行 MaaPiCli，不做 UI 验证
+6. P2-0 已通过 happy path 并冻结结束；当前下一步是 P2-1 Input Coverage Audit；后续真实 Maa 运行仍需用户明确批准，不擅自运行 MaaPiCli，不做 UI 验证
 ```
 
 ## 给网页 ChatGPT 的输出偏好

@@ -2,7 +2,7 @@
 
 当前阶段：P2。
 
-当前工作包：P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+当前工作包：P2-1：录入能力覆盖 / Input Coverage Audit。
 
 已通过小节：P2-0a：Pipeline 草稿导出。
 
@@ -10,13 +10,13 @@
 
 已通过小节：P2-0c：MaaPiCli happy path 回放。
 
-当前小节：P2-0 Freeze Docs。
+当前小节：P2-1 Input Coverage Audit 准备。
 
 当前代码包版本：P2-0c 临时 real-run wrapper / OCR patch 组合。不要把代码包版本当成阶段名。
 
-下一步：冻结 P2-0，随后规划 P1-B OCR enrichment / P2 exporter 正式化 / P2-1 边界。
+下一步：执行 P2-1 Input Coverage Audit。P2-0 已完成 Freeze 文档收尾，可以冻结结束；不要继续扩展 P2-0。
 
-最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 可以冻结结束。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
+最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 和 Freeze Docs 已完成；P2-0c happy path 已通过；P2-0 已完成 Freeze 文档收尾，可以冻结结束。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
 
 P2-0c 成功 run：
 
@@ -67,6 +67,71 @@ P2-0c 通过依赖临时 OCR patch：
 - 当前 P2-0c 成功是 happy path 成功，不代表广告 / 弹窗 / 异常分支已支持。
 
 P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。P2-0 已达到最小回放路线验证目标，可以冻结结束；后续真实 Maa 运行仍需用户明确批准。
+
+## 当前下一步：P2-1 Input Coverage Audit
+
+P2 新目标：
+
+```text
+录一遍，能自动生成一个有基本判断力、可解释、可继续编辑的 Maa Pipeline 初稿。
+```
+
+P2-1 的目标不是继续调 Maa，也不是继续扩展 P2-0，而是证明“用户做了什么，Recorder 至少完整记录下来”。
+
+P2-1 覆盖动作：
+
+- click
+- double click
+- right click
+- long press
+- drag / swipe
+- wheel / scroll
+- text input
+- wait / 时间间隔
+- hotkey
+- 窗口前台 / 窗口信息
+- 截图 / crop / 点击前后截图
+
+P2-1 验收标的：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\tools\test_targets\input_coverage_target
+```
+
+非代码打开方式：
+
+```text
+双击 open_input_target.cmd
+```
+
+验收流程：
+
+```text
+打开 autotaskstudio_input_target v0.1.3
+-> 录一次完整 trace
+-> 做 Input Coverage Audit
+-> 明确哪些动作进入 events.jsonl
+-> 明确哪些动作进入 steps_p1b.json
+-> 明确哪些动作丢失
+-> 明确哪些动作只有截图证据但没有结构化数据
+```
+
+P2-1 不要求 MaaPiCli 成功，不要求真实窗口点击，不要求 UI 自动验证。
+
+## P2 后续结构
+
+- P2-0：Maa 最小回放路线，已完成并冻结。
+- P2-1：录入能力覆盖，下一步优先做。
+- P2-2：Pipeline Quality Plan + AI 辅助完善，把录入结果转成 `pipeline_plan.json`。
+- P2-3：高质量 Maa Pipeline 导出，从 `pipeline_plan.json` 导出 Maa Pipeline。
+- P2-4：失败证据与诊断，旧 P2 后半段移动到这里，不是取消。
+- P3：AI 基于 P2-4 的 `failure_report` 提修复建议，用户确认后才写回。
+
+详见：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\docs\P2_REPLAN_PIPELINE_QUALITY.md
+```
 
 ## 已完成
 
@@ -162,18 +227,18 @@ trace_20260603_100442: [OK] P1-B swipe validation passed: 6 element(s), 0 gestur
 
 ## 当前下一步优先级
 
-### 1. P2-0 Freeze 后收尾
+### 1. P2-1 Input Coverage Audit
 
-下一步建议先冻结 P2-0，不要继续在 P2-0 内扩大范围。
+下一步优先做 P2-1，不要继续在 P2-0 内扩大范围。
 
 优先事项：
 
-- 整理 GitHub 提交前边界
-- 明确 P2-0 成功依赖的临时 OCR patch
-- 规划 P1-B OCR enrichment 小补丁
-- 规划 P2-0a exporter OCR 正式导出
-- 规划 P2-0b exporter 正式导出 `resource\model\ocr`
-- 进入 P2-1 前先定义广告 / 弹窗 / 异常分支范围
+- 使用 `tools\test_targets\input_coverage_target` 作为本地测试靶场
+- 由用户双击 `open_input_target.cmd` 打开靶场
+- 录一次完整 trace
+- 做 Input Coverage Audit
+- 输出动作覆盖矩阵：进入 `events.jsonl` / 进入 `steps_p1b.json` / 丢失 / 只有截图证据
+- 保留 P2-0 临时 OCR patch 和 exporter 技术债记录，但不要在 P2-1 开始前继续修 P2-0
 
 基准输入：
 
@@ -188,7 +253,17 @@ P2-0a 的上游基准 trace 仍是 `trace_20260602_215943`。`trace_20260603_100
 
 除非用户再次明确批准，不运行真实 Maa，不运行 MaaPiCli，不做 UI 验证，不点击真实窗口。
 
-### 2. Backlog：滚轮 / 截图遮挡
+### 2. P2-0 技术债保留
+
+P2-0 技术债暂时保留，不作为当前下一步：
+
+- P1-B 尚无 OCR enrichment。
+- P2-0a exporter 尚不会自动根据 OCR 候选导出 OCR。
+- P2-0b exporter 尚未正式导出 `resource\model\ocr`。
+- P2-0c 成功只是 happy path，不代表广告 / 弹窗 / 异常分支已支持。
+- 旧 P2 后半段失败证据 / 诊断能力后移到 P2-4，不是取消。
+
+### 3. Backlog：滚轮 / 截图遮挡
 
 不急着做，但需要记录：
 
