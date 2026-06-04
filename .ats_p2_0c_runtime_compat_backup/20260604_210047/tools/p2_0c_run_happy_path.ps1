@@ -1,0 +1,347 @@
+param(
+    [string]$ProjectRoot = '.',
+    [string]$TraceDir = '.\traces\trace_20260602_215943',
+    [ValidateSet('PlanOnly', 'RunMaaPiCliDirect')]
+    [string]$Mode = 'PlanOnly',
+    [string]$TaskEntry = 'ATS_Start',
+    [int]$TimeoutSeconds = 25,
+    [string]$MaaPiCliPath,
+    [switch]$AllowRealRun,
+    [switch]$AllowRealWindowClick,
+    [switch]$KeepStagedFilesOnFailure
+)
+
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+
+function Resolve-FullPath {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    return [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Path))
+}
+
+function Write-JsonFile {
+    param(
+        [Parameter(Mandatory = $true)]$Object,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+    $Object | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $Path -Encoding UTF8
+}
+
+function Read-JsonObjectOrEmpty {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (Test-Path -LiteralPath $Path) {
+        $text = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+        if ($text.Trim()) { return $text | ConvertFrom-Json }
+    }
+    return [pscustomobject]@{}
+}
+
+function Copy-DirectoryExact {
+    param(
+        [Parameter(Mandatory = $true)][string]$Source,
+        [Parameter(Mandatory = $true)][string]$Destination
+    )
+    if (Test-Path -LiteralPath $Destination) {
+        Remove-Item -LiteralPath $Destination -Recurse -Force
+    }
+    Copy-Item -LiteralPath $Source -Destination $Destination -Recurse -Force
+}
+
+function Find-ImportantLogLines {
+    param([string]$LogPath)
+    if (-not (Test-Path -LiteralPath $LogPath)) { return @() }
+    $patterns = @(
+        'Tasker\.Task\.Succeeded',
+        'Tasker\.Task\.Failed',
+        'Task\.Succeeded',
+        'Task\.Failed',
+        'Failed',
+        'Error',
+        'exception',
+        'controller',
+        'resource',
+        'pipeline'
+    )
+    $lines = Select-String -LiteralPath $LogPath -Pattern $patterns -CaseSensitive:$false -ErrorAction SilentlyContinue | Select-Object -Last 80
+    return @($lines | ForEach-Object { $_.Line })
+}
+
+$ProjectRoot = Resolve-FullPath $ProjectRoot
+$TraceDir = Resolve-FullPath $TraceDir
+if (-not $MaaPiCliPath) {
+    $MaaPiCliPath = Join-Path $ProjectRoot 'install\MaaPiCli.exe'
+} else {
+    $MaaPiCliPath = Resolve-FullPath $MaaPiCliPath
+}
+$InstallRoot = Split-Path -Parent $MaaPiCliPath
+$MaaProjectDir = Join-Path $TraceDir 'p2_0b\maa_project'
+$ExportInterface = Join-Path $MaaProjectDir 'interface.json'
+$ExportResource = Join-Path $MaaProjectDir 'resource'
+$ExportMain = Join-Path $ExportResource 'pipeline\main.json'
+$RunRoot = Join-Path $TraceDir (Join-Path 'p2_0c' (Join-Path 'real_run' (Get-Date -Format 'yyyyMMdd_HHmmss')))
+New-Item -ItemType Directory -Force -Path $RunRoot | Out-Null
+
+$PlanPath = Join-Path $RunRoot 'p2_0c_real_run_plan.json'
+$SummaryPath = Join-Path $RunRoot 'p2_0c_real_run_summary.json'
+$StdoutPath = Join-Path $RunRoot 'maapicli.stdout.log'
+$StderrPath = Join-Path $RunRoot 'maapicli.stderr.log'
+$CopiedMaaFwLogPath = Join-Path $RunRoot 'maafw.log'
+$BackupRoot = Join-Path $RunRoot 'install_backup_before_run'
+
+$InstallInterface = Join-Path $InstallRoot 'interface.json'
+$InstallResource = Join-Path $InstallRoot 'resource'
+$InstallConfigDir = Join-Path $InstallRoot 'config'
+$InstallConfig = Join-Path $InstallConfigDir 'maa_pi_config.json'
+$InstallMaaFwLog = Join-Path $InstallRoot 'debug\maafw.log'
+
+$checks = New-Object System.Collections.Generic.List[object]
+function Add-Check {
+    param([string]$Name, [bool]$Pass, [string]$Detail)
+    $script:checks.Add([pscustomobject]@{ name = $Name; pass = $Pass; detail = $Detail }) | Out-Null
+}
+
+Add-Check 'project_root_exists' (Test-Path -LiteralPath $ProjectRoot) $ProjectRoot
+Add-Check 'trace_dir_exists' (Test-Path -LiteralPath $TraceDir) $TraceDir
+Add-Check 'maa_project_dir_exists' (Test-Path -LiteralPath $MaaProjectDir) $MaaProjectDir
+Add-Check 'export_interface_exists' (Test-Path -LiteralPath $ExportInterface) $ExportInterface
+Add-Check 'export_resource_exists' (Test-Path -LiteralPath $ExportResource) $ExportResource
+Add-Check 'export_main_exists' (Test-Path -LiteralPath $ExportMain) $ExportMain
+Add-Check 'maapicli_exists' (Test-Path -LiteralPath $MaaPiCliPath) $MaaPiCliPath
+Add-Check 'install_root_exists' (Test-Path -LiteralPath $InstallRoot) $InstallRoot
+
+try {
+    if (Test-Path -LiteralPath $ExportInterface) { $null = Get-Content -LiteralPath $ExportInterface -Raw -Encoding UTF8 | ConvertFrom-Json; Add-Check 'export_interface_valid_json' $true 'valid JSON' }
+} catch { Add-Check 'export_interface_valid_json' $false $_.Exception.Message }
+try {
+    if (Test-Path -LiteralPath $ExportMain) { $main = Get-Content -LiteralPath $ExportMain -Raw -Encoding UTF8 | ConvertFrom-Json; Add-Check 'export_main_valid_json' $true 'valid JSON' }
+} catch { Add-Check 'export_main_valid_json' $false $_.Exception.Message }
+
+$blockingErrors = @($checks | Where-Object { -not $_.pass } | ForEach-Object { "$($_.name): $($_.detail)" })
+
+$plan = [ordered]@{
+    generated_at = (Get-Date).ToString('s')
+    tool_version = 'p2_0c_real_run_wrapper v0.1.0'
+    current_stage = 'P2'
+    current_work_package = 'P2-0'
+    current_subsection = 'P2-0c happy path real-run wrapper'
+    mode = $Mode
+    safety_boundary = [ordered]@{
+        install_only = $false
+        plan_only = ($Mode -eq 'PlanOnly')
+        requested_real_run = ($Mode -eq 'RunMaaPiCliDirect')
+        allow_real_run = [bool]$AllowRealRun
+        allow_real_window_click = [bool]$AllowRealWindowClick
+        timeout_seconds = $TimeoutSeconds
+        note = 'RunMaaPiCliDirect can screenshot/click the real configured target window. Use only after manual approval.'
+    }
+    paths = [ordered]@{
+        project_root = $ProjectRoot
+        trace_dir = $TraceDir
+        maa_project_dir = $MaaProjectDir
+        exported_interface = $ExportInterface
+        exported_resource = $ExportResource
+        exported_main = $ExportMain
+        maapicli = $MaaPiCliPath
+        install_root = $InstallRoot
+        install_config = $InstallConfig
+        install_maafw_log = $InstallMaaFwLog
+        run_output_dir = $RunRoot
+    }
+    intended_operation = [ordered]@{
+        task_entry = $TaskEntry
+        direct_mode_args = '-d'
+        staged_files = @('install/interface.json', 'install/resource', 'install/config/maa_pi_config.json')
+        backup_strategy = 'Move/copy existing install interface/resource/config into this run output dir, stage exported maa_project, run MaaPiCli -d, then restore in finally block.'
+    }
+    checks = $checks
+    blocking_errors = $blockingErrors
+}
+Write-JsonFile -Object $plan -Path $PlanPath
+
+Write-Host "[P2-0c real-run wrapper] mode: $Mode"
+Write-Host "[P2-0c real-run wrapper] plan: $PlanPath"
+Write-Host "[P2-0c real-run wrapper] output dir: $RunRoot"
+
+if ($blockingErrors.Count -gt 0) {
+    Write-Host '[P2-0c real-run wrapper] status: blocked'
+    $summary = [ordered]@{
+        status = 'blocked'
+        ran_maapicli = $false
+        ran_real_maa = $false
+        did_ui_validation = $false
+        errors = $blockingErrors
+        plan = $PlanPath
+    }
+    Write-JsonFile -Object $summary -Path $SummaryPath
+    throw "Blocking pre-run checks failed. See: $SummaryPath"
+}
+
+if ($Mode -eq 'PlanOnly') {
+    Write-Host '[P2-0c real-run wrapper] status: plan_only_pass'
+    Write-Host '[P2-0c real-run wrapper] ran MaaPiCli: no'
+    Write-Host '[P2-0c real-run wrapper] ran real Maa: no'
+    Write-Host '[P2-0c real-run wrapper] did UI validation: no'
+    $summary = [ordered]@{
+        status = 'plan_only_pass'
+        ran_maapicli = $false
+        ran_real_maa = $false
+        did_ui_validation = $false
+        output_dir = $RunRoot
+        plan = $PlanPath
+        next_step = 'Review the plan. Real run requires -Mode RunMaaPiCliDirect -AllowRealRun -AllowRealWindowClick.'
+    }
+    Write-JsonFile -Object $summary -Path $SummaryPath
+    exit 0
+}
+
+if (-not $AllowRealRun -or -not $AllowRealWindowClick) {
+    Write-Host '[P2-0c real-run wrapper] status: safety_stop'
+    Write-Host '[P2-0c real-run wrapper] ran MaaPiCli: no'
+    Write-Host '[P2-0c real-run wrapper] ran real Maa: no'
+    Write-Host '[P2-0c real-run wrapper] did UI validation: no'
+    $summary = [ordered]@{
+        status = 'safety_stop'
+        ran_maapicli = $false
+        ran_real_maa = $false
+        did_ui_validation = $false
+        reason = 'Real run requires both -AllowRealRun and -AllowRealWindowClick.'
+        output_dir = $RunRoot
+        plan = $PlanPath
+    }
+    Write-JsonFile -Object $summary -Path $SummaryPath
+    throw 'Safety stop: add both -AllowRealRun and -AllowRealWindowClick only after the user intentionally prepares the target window.'
+}
+
+if ($TimeoutSeconds -lt 5 -or $TimeoutSeconds -gt 60) {
+    throw 'TimeoutSeconds must be between 5 and 60 for this guarded P2-0c wrapper.'
+}
+
+$ranMaaPiCli = $false
+$timedOut = $false
+$exitCode = $null
+$restoreErrors = New-Object System.Collections.Generic.List[string]
+$stageCompleted = $false
+$startedAt = Get-Date
+
+try {
+    New-Item -ItemType Directory -Force -Path $BackupRoot | Out-Null
+    New-Item -ItemType Directory -Force -Path $InstallConfigDir | Out-Null
+
+    if (Test-Path -LiteralPath $InstallInterface) {
+        Copy-Item -LiteralPath $InstallInterface -Destination (Join-Path $BackupRoot 'interface.json') -Force
+    }
+    if (Test-Path -LiteralPath $InstallConfig) {
+        Copy-Item -LiteralPath $InstallConfig -Destination (Join-Path $BackupRoot 'maa_pi_config.json') -Force
+    }
+    if (Test-Path -LiteralPath $InstallResource) {
+        Move-Item -LiteralPath $InstallResource -Destination (Join-Path $BackupRoot 'resource') -Force
+    }
+
+    Copy-Item -LiteralPath $ExportInterface -Destination $InstallInterface -Force
+    Copy-DirectoryExact -Source $ExportResource -Destination $InstallResource
+
+    $oldConfig = Read-JsonObjectOrEmpty -Path (Join-Path $BackupRoot 'maa_pi_config.json')
+    $newConfig = [ordered]@{}
+    if ($oldConfig.PSObject.Properties.Name -contains 'controller') { $newConfig.controller = $oldConfig.controller }
+    if ($oldConfig.PSObject.Properties.Name -contains 'gpu') { $newConfig.gpu = $oldConfig.gpu }
+    $newConfig.resource = 'resource'
+    $newConfig.task = @([ordered]@{ name = $TaskEntry; option = @() })
+    Write-JsonFile -Object $newConfig -Path $InstallConfig
+    $stageCompleted = $true
+
+    Write-Host '[P2-0c real-run wrapper] staged exported Maa project into install root.'
+    Write-Host '[P2-0c real-run wrapper] about to run MaaPiCli -d. This may screenshot/click the configured real target.'
+
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $MaaPiCliPath
+    $psi.Arguments = '-d'
+    $psi.WorkingDirectory = $InstallRoot
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    [void]$process.Start()
+    $ranMaaPiCli = $true
+    $process.StandardInput.Close()
+
+    $completed = $process.WaitForExit($TimeoutSeconds * 1000)
+    if (-not $completed) {
+        $timedOut = $true
+        try { $process.Kill() } catch {}
+        $exitCode = 124
+    } else {
+        $timedOut = $false
+        $exitCode = $process.ExitCode
+    }
+
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    if ($stdout) { $stdout | Set-Content -LiteralPath $StdoutPath -Encoding UTF8 } else { '' | Set-Content -LiteralPath $StdoutPath -Encoding UTF8 }
+    if ($stderr) { $stderr | Set-Content -LiteralPath $StderrPath -Encoding UTF8 } else { '' | Set-Content -LiteralPath $StderrPath -Encoding UTF8 }
+
+    if (Test-Path -LiteralPath $InstallMaaFwLog) {
+        Copy-Item -LiteralPath $InstallMaaFwLog -Destination $CopiedMaaFwLogPath -Force
+    }
+}
+finally {
+    if ($stageCompleted -and -not $KeepStagedFilesOnFailure) {
+        try {
+            if (Test-Path -LiteralPath $InstallResource) { Remove-Item -LiteralPath $InstallResource -Recurse -Force }
+            if (Test-Path -LiteralPath (Join-Path $BackupRoot 'resource')) { Move-Item -LiteralPath (Join-Path $BackupRoot 'resource') -Destination $InstallResource -Force }
+        } catch { $restoreErrors.Add("resource restore failed: $($_.Exception.Message)") | Out-Null }
+        try {
+            if (Test-Path -LiteralPath (Join-Path $BackupRoot 'interface.json')) { Copy-Item -LiteralPath (Join-Path $BackupRoot 'interface.json') -Destination $InstallInterface -Force }
+        } catch { $restoreErrors.Add("interface restore failed: $($_.Exception.Message)") | Out-Null }
+        try {
+            if (Test-Path -LiteralPath (Join-Path $BackupRoot 'maa_pi_config.json')) { Copy-Item -LiteralPath (Join-Path $BackupRoot 'maa_pi_config.json') -Destination $InstallConfig -Force }
+        } catch { $restoreErrors.Add("maa_pi_config restore failed: $($_.Exception.Message)") | Out-Null }
+    }
+}
+
+$importantLogLines = Find-ImportantLogLines -LogPath $CopiedMaaFwLogPath
+$status = if ($timedOut) { 'timeout' } elseif ($exitCode -eq 0) { 'process_exit_0_check_maafw_log' } else { 'process_nonzero_check_maafw_log' }
+$finishedAt = Get-Date
+$summary = [ordered]@{
+    status = $status
+    ran_maapicli = $ranMaaPiCli
+    ran_real_maa = $ranMaaPiCli
+    did_ui_validation = $false
+    started_at = $startedAt.ToString('s')
+    finished_at = $finishedAt.ToString('s')
+    timeout_seconds = $TimeoutSeconds
+    timed_out = $timedOut
+    exit_code = $exitCode
+    restored_install_files = (-not $KeepStagedFilesOnFailure)
+    restore_errors = @($restoreErrors)
+    output_dir = $RunRoot
+    stdout = $StdoutPath
+    stderr = $StderrPath
+    copied_maafw_log = if (Test-Path -LiteralPath $CopiedMaaFwLogPath) { $CopiedMaaFwLogPath } else { $null }
+    important_maafw_log_lines = @($importantLogLines)
+    success_judgement_note = 'Do not trust stdout alone. Check maafw.log for Tasker.Task.Succeeded, Tasker.Task.Failed, resource/controller errors.'
+}
+Write-JsonFile -Object $summary -Path $SummaryPath
+
+Write-Host "[P2-0c real-run wrapper] status: $status"
+Write-Host "[P2-0c real-run wrapper] ran MaaPiCli: $ranMaaPiCli"
+Write-Host "[P2-0c real-run wrapper] ran real Maa: $ranMaaPiCli"
+Write-Host "[P2-0c real-run wrapper] did UI validation: no"
+Write-Host "[P2-0c real-run wrapper] exit code: $exitCode"
+Write-Host "[P2-0c real-run wrapper] timed out: $timedOut"
+Write-Host "[P2-0c real-run wrapper] summary: $SummaryPath"
+Write-Host "[P2-0c real-run wrapper] stdout: $StdoutPath"
+Write-Host "[P2-0c real-run wrapper] stderr: $StderrPath"
+Write-Host "[P2-0c real-run wrapper] copied MaaFW log: $CopiedMaaFwLogPath"
+if ($restoreErrors.Count -gt 0) {
+    Write-Host '[P2-0c real-run wrapper] restore warnings:'
+    $restoreErrors | ForEach-Object { Write-Host " - $_" }
+}
+if ($importantLogLines.Count -gt 0) {
+    Write-Host '[P2-0c real-run wrapper] important MaaFW log lines:'
+    $importantLogLines | Select-Object -First 30 | ForEach-Object { Write-Host $_ }
+}
+exit $exitCode
