@@ -22,23 +22,59 @@ AutoTaskStudio 是一个示教式自动化脚本生成器。
 D:\codex\MaaLab\MaaLeigodMvp
 ```
 
-当前不是正式主项目，而是在 MaaLab 实验项目中做 P1。
+当前不是正式主项目，而是在 MaaLab 实验项目中做 P2。
 
 ## 当前阶段
 
-当前阶段仍是 P1-B：元素标注与识别候选。
+当前阶段：P2。
 
-最新结论：P1-B Freeze 新 trace 复测已通过；P1-B 主体流程不是只对旧 trace 生效。
+当前工作包：P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+
+已通过小节：P2-0a：Pipeline 草稿导出。
+
+已通过小节：P2-0b：Maa 项目骨架导出。
+
+当前小节：P2-0b Freeze Docs。
+
+当前代码包版本：`p2_0b_project_skeleton_exporter v0.1.1`。不要把 `v0.1.1` 当成阶段名。
+
+下一小节：P2-0c：MaaPiCli happy path 回放。
+
+P2-0a / P2-0b / P2-0c 不是独立大阶段，只是 P2-0 内部小节。代码包版本使用 `v0.1.0` / `v0.1.1` / `v0.2.0` 这类版本号，不能写成“P2-0b v1 阶段”。
+
+最新结论：P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成，P1-B 可以冻结；P2-0a Output Review 已通过；P2-0b Output Review 已通过。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace，`trace_20260603_100442` 是 click-only 样本。
+
+P2-0b 已生成最小 Maa 项目骨架：
+
+```text
+traces\trace_20260602_215943\p2_0b\maa_project\interface.json
+traces\trace_20260602_215943\p2_0b\maa_project\resource\pipeline\main.json
+traces\trace_20260602_215943\p2_0b\maa_project\resource\image\ats_templates
+traces\trace_20260602_215943\p2_0b\maa_project_export_report.md
+```
+
+P2-0b 检查结论：
+
+- `interface.json` 是合法 JSON
+- `main.json` 是合法 JSON
+- task entry 是 `ATS_Start`
+- `main.json` 节点为 `ATS_Start`、`ATS_Click_002_step_002`、`ATS_Click_005_step_005`
+- `$schema` / metadata 没有被当成 Maa 节点
+- 2 个模板图已复制到 `resource/image/ats_templates`
+- Warnings: none
+- 本轮没有运行 MaaPiCli、没有运行真实 Maa、没有 UI 验证
 
 重要限制：
 
-- 当前不要进入 P2 Maa Pipeline 导出
+- 当前不要运行真实 Maa
+- 当前不要运行 MaaPiCli
+- 当前不要做 UI 验证或点击真实雷神 / vivo 窗口
 - 当前不要做条件分支、倒计时、多页面状态
 - 当前不要做复杂识别测试
 - 当前不要重构 recorder 主流程
 - 当前不要引入大型依赖
 
-下一步建议做 P1-B Output Review，检查 `elements.json` / `actions.json` / `steps_p1b.json` / `p1b_report.md` 是否足够作为 P2-0 Maa Pipeline 草稿导出的输入；暂时仍不要进入完整 P2，不做真实 Maa 运行。
+下一小节是 P2-0c：MaaPiCli happy path 回放。P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。
 
 ## 已完成：P1-A Recorder MVP
 
@@ -68,7 +104,7 @@ D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_201145
 
 说明：vivo 手机投屏窗口 / 管理员 PowerShell。
 
-## 当前目标：P1-B
+## 已完成目标：P1-B
 
 P1-B 目标是基于已有 trace 的 `events.jsonl`、`crops`、`screenshots`，完善 `elements.json`、`actions.json` 和 `steps_p1b.json` 的中间层表达。
 
@@ -79,6 +115,7 @@ P1-B 目标是基于已有 trace 的 `events.jsonl`、`crops`、`screenshots`，
 3. P1-B Labeler Lite GUI 标注 / 保存 annotated / finalize / validate 流程。
 4. P1-B Labeler Lite UX v1 小修安装 / 用户手动验收流程。
 5. P1-B Freeze 新 trace 复测流程：录制 trace -> 生成 P1B 候选 -> Labeler Lite 标注 -> finalize -> validate。
+6. P1-B Output Review Fix：补强 `p1b_report.md`，规范 gesture action 结构字段，机械 fallback 空 name，不猜业务语义。
 
 P1-B click 最小闭环：
 
@@ -114,15 +151,14 @@ validate 结果：
 [OK] P1-B swipe validation passed: 2 element(s), 3 gesture action(s), 5 step(s)
 ```
 
-仍有 warning：
+P1-B Output Review Fix 后：
 
 ```text
-- element_002 name is empty
-- gesture_002 name is empty
-- gesture_003 name is empty
+trace_20260602_215943: [OK] P1-B swipe validation passed: 2 element(s), 3 gesture action(s), 5 step(s)
+trace_20260603_100442: [OK] P1-B swipe validation passed: 6 element(s), 0 gesture action(s), 6 step(s)
 ```
 
-用户判断基本没问题，暂时不继续补名字。
+`trace_20260602_215943` 覆盖 click + gesture，是 P2-0a 输入基准候选；`trace_20260603_100442` 是 click-only 样本，不要求必须有 gestures。
 
 P1-B Labeler Lite MVP 已通过：
 
@@ -223,11 +259,11 @@ Codex：
 
 ## 当前风险
 
-- 新对话容易忘记当前只做 P1-B，从而过早进入 P2。
+- 新对话容易误以为 P1-B 冻结等于可以直接运行 P2；实际下一步只是 P2-0a 文件级草稿导出。
 - vivo trace 已证明存在滑动操作；只按 click 处理会把滑动误识别成点击。
 - 部分元素或 gesture 名称仍为空，但当前用户判断可以先接受，不需要为补名字拖住闭环。
 - 如果直接做 Maa Pipeline、条件分支、倒计时或多页面状态，容易扩大范围并消耗额度。
-- P1-B Freeze 新 trace 复测已通过；下一步应先做 P1-B Output Review，不要直接进入完整 P2 或真实 Maa 运行。
+- P1-B 已可冻结；下一步是 P2-0a Minimal Maa Pipeline Draft Export 的规划 / 代码包设计，不要直接进入完整 P2 或真实 Maa 运行。
 - Backlog：录制器还不支持鼠标滚轮，需要后续支持 `wheel` / `scroll_up` / `scroll_down`。
 - Backlog：截图时可能被其他窗口覆盖，需要后续加入“注视模式 / 保持目标窗口置前模式”，默认打开，避免目标窗口被遮挡。
 - 雷神/vivo 录制类验证通常需要管理员 PowerShell；但 UI 级验证默认应由用户手动做。
@@ -235,18 +271,18 @@ Codex：
 
 ## 下一步
 
-优先做 P1-B Labeler Lite：轻量 GUI 标注工具。
+优先做 P2-0 的 P2-0c 小节：MaaPiCli happy path 回放的风险边界讨论。
 
-Labeler Lite 目标：
+P2-0c 前置要求：
 
-- 减少手改 JSON
-- 查看 crop / screenshot
-- 填写 
-ame` / `kind` / `action`
-- 选择 `click` / `swipe` / `wait`
-- 保存 annotated 文件
+- 先确认是否允许运行 MaaPiCli
+- 先确认是否允许真实 Maa happy path 回放
+- 先确认日志、输出、失败中止和回退边界
+- 不运行真实 Maa
+- 不运行 MaaPiCli
+- 不做 UI 验证或点击真实窗口
 
-当前仍不要进入 P2 Maa Pipeline 导出。
+当前仍不要运行真实 Maa，不要做 UI 验证。
 
 下一步详见：
 

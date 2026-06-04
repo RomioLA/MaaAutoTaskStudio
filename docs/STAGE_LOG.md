@@ -253,3 +253,106 @@ P1-B Freeze 新 trace 复测已通过。
 
 - 录制器还不支持鼠标滚轮，需要后续支持 `wheel` / `scroll_up` / `scroll_down`
 - 截图时可能被其他窗口覆盖，需要后续加入“注视模式 / 保持目标窗口置前模式”，默认打开，避免目标窗口被遮挡
+
+## 2026-06-04 P1-B Output Review Fix 完成，P1-B 可冻结
+
+P1-B Output Review Fix 已完成。
+
+修改文件：
+
+```text
+D:\codex\MaaLab\MaaLeigodMvp\tools\p1b_finalize_annotations_swipe.py
+```
+
+已补强：
+
+- finalize 时生成增强版 `p1b_report.md`
+- 报告包含 pass / warning / error、elements/actions/steps 数量、空 name、unknown、断链、fixed_point/template 数量、是否建议进入 P2-0a
+- 空 name 只使用 `element_001` / `gesture_001` / `step_001` 这类机械 fallback，不猜业务语义
+- gesture action 结构字段规范为 `kind=gesture`
+
+文件级验证已通过：
+
+```text
+python -m py_compile tools/p1b_finalize_annotations_swipe.py
+python -m py_compile tools/p1b_validate_swipe.py
+```
+
+```text
+trace_20260602_215943: [OK] P1-B swipe validation passed: 2 element(s), 3 gesture action(s), 5 step(s)
+trace_20260603_100442: [OK] P1-B swipe validation passed: 6 element(s), 0 gesture action(s), 6 step(s)
+```
+
+阶段结论：
+
+- P1-B 可以冻结
+- `trace_20260602_215943` 是 click + gesture 覆盖的 P2-0a 输入基准候选
+- `trace_20260603_100442` 是 click-only 样本，不要求必须有 gestures
+
+下一步建议：进入 P2-0a Minimal Maa Pipeline Draft Export 的规划 / 代码包设计。
+
+限制：P2-0a 只能做文件级草稿导出，不运行真实 Maa，不做 UI 验证，不点击真实雷神 / vivo 窗口。
+
+## 2026-06-04 阶段命名与代码包版本命名规范确认
+
+已确认后续必须严格区分阶段、工作包、小节、本轮任务和代码包版本。
+
+命名规则：
+
+- P0 / P1 / P2 / P3 / P4 是项目阶段
+- P2-0 / P2-1 / P2-2 是工作包
+- P2-0a / P2-0b / P2-0c 是工作包内小节
+- Output Review / Freeze Docs / Bugfix 是本轮任务
+- v0.1.0 / v0.1.1 / v0.2.0 是代码包版本
+
+结论：
+
+- 代码包版本不等于阶段名
+- 禁止写“P2-0b v1 阶段”或“P2-0b beta final”
+- P2-0a 已通过 Output Review
+- 当前阶段是 P2
+- 当前工作包是 P2-0：Maa Pipeline 草稿导出 / 最小回放路线
+- 下一步是 P2-0 的 P2-0b 小节：Maa 项目骨架导出，不是新的独立大阶段
+
+限制：仍不要运行真实 Maa，不要运行 MaaPiCli，不做 UI 验证，不点击真实雷神 / vivo 窗口。
+
+## 2026-06-04 P2-0b Output Review 通过，Freeze Docs 收尾
+
+当前阶段：P2。
+
+当前工作包：P2-0。
+
+当前小节：P2-0b Freeze Docs。
+
+当前代码包版本：`p2_0b_project_skeleton_exporter v0.1.1`。`v0.1.1` 是代码包版本，不是阶段名。
+
+已确认：
+
+- P2-0a Output Review 已通过
+- P2-0b Output Review 已通过
+- P2-0b 已生成最小 Maa 项目骨架
+
+P2-0b 输出：
+
+```text
+traces\trace_20260602_215943\p2_0b\maa_project\interface.json
+traces\trace_20260602_215943\p2_0b\maa_project\resource\pipeline\main.json
+traces\trace_20260602_215943\p2_0b\maa_project\resource\image\ats_templates
+traces\trace_20260602_215943\p2_0b\maa_project_export_report.md
+```
+
+P2-0b 检查结论：
+
+- `interface.json` 是合法 JSON
+- `main.json` 是合法 JSON
+- task entry 是 `ATS_Start`
+- `main.json` 节点为 `ATS_Start`、`ATS_Click_002_step_002`、`ATS_Click_005_step_005`
+- `$schema` / metadata 没有被当成 Maa 节点
+- 2 个模板图已复制到 `resource/image/ats_templates`
+- Warnings: none
+
+本轮没有运行 MaaPiCli，没有运行真实 Maa，没有 UI 验证。
+
+下一小节是 P2-0c：MaaPiCli happy path 回放。
+
+P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。

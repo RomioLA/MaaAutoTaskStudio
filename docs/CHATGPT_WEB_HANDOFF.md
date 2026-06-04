@@ -61,10 +61,22 @@ P1-A 已验证：
 - events_to_steps 能生成 steps.json
 
 当前阶段：
-P1-B：元素标注与识别候选。
+P2。
+
+当前工作包：
+P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
+
+当前小节：
+P2-0b Freeze Docs。已通过 P2-0a：Pipeline 草稿导出；已通过 P2-0b：Maa 项目骨架导出。
+
+当前代码包版本：
+`p2_0b_project_skeleton_exporter v0.1.1`。不要把 `v0.1.1` 当成阶段名，也不要写“P2-0b v1 阶段”。
+
+人话解释：
+P2 是项目阶段，P2-0 是工作包，P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。代码包版本使用 v0.1.0 / v0.1.1 / v0.2.0 这类版本号，不能和阶段名混叫。
 
 最新结论：
-P1-B Freeze 新 trace 复测已通过；P1-B 主体流程不是只对旧 trace 生效。
+P1-B Freeze 新 trace 复测已通过，P1-B Output Review Fix 已完成。`trace_20260602_215943` 是 click + gesture 覆盖的 P2-0 输入基准 trace；`trace_20260603_100442` 是 click-only 样本。
 
 新 trace：
 D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943
@@ -72,12 +84,11 @@ D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260602_215943
 validate 结果：
 [OK] P1-B swipe validation passed: 2 element(s), 3 gesture action(s), 5 step(s)
 
-仍有 warning：
-- element_002 name is empty
-- gesture_002 name is empty
-- gesture_003 name is empty
+click-only 样本：
+D:\codex\MaaLab\MaaLeigodMvp\traces\trace_20260603_100442
 
-用户判断基本没问题，暂时不继续补名字。
+validate 结果：
+[OK] P1-B swipe validation passed: 6 element(s), 0 gesture action(s), 6 step(s)
 
 P1-B Freeze 新 trace 复测已通过；P1-B 主体流程不是只对旧 trace 生效。
 工具文件：D:\codex\MaaLab\MaaLeigodMvp\tools\p1b_labeler_lite.py
@@ -86,7 +97,25 @@ P1-B Freeze 新 trace 复测已通过；P1-B 主体流程不是只对旧 trace �
 
 P1-B Freeze 新 trace 复测已通过。用户通过 P1 Runner Lite v3 快捷启动器完成一次新 trace 完整流程：录制 trace -> 生成 P1B 候选 -> Labeler Lite 标注 -> finalize -> validate。结果：[OK] P1-B swipe validation passed。
 
-不要进入 P2 Maa Pipeline 导出，除非用户明确要求。
+P1-B Output Review Fix 已完成：`tools\p1b_finalize_annotations_swipe.py` 会生成增强版 `p1b_report.md`，报告 pass / warning / error、elements/actions/steps 数量、空 name、unknown、断链、fixed_point/template 数量、是否建议进入 P2-0a。空 name 只使用机械 fallback，不猜业务语义。P1-B 可以冻结。
+
+P2-0a Output Review 已通过。P2-0b Output Review 已通过。P2-0b 已生成最小 Maa 项目骨架：
+- `interface.json`
+- `resource/pipeline/main.json`
+- `resource/image/ats_templates`
+- `maa_project_export_report.md`
+
+P2-0b 检查结论：
+- `interface.json` 是合法 JSON
+- `main.json` 是合法 JSON
+- task entry 是 `ATS_Start`
+- `main.json` 节点为 `ATS_Start`、`ATS_Click_002_step_002`、`ATS_Click_005_step_005`
+- `$schema` / metadata 没有被当成 Maa 节点
+- 2 个模板图已复制到 `resource/image/ats_templates`
+- Warnings: none
+- 本轮没有运行 MaaPiCli、没有运行真实 Maa、没有 UI 验证
+
+下一小节是 P2-0c：MaaPiCli happy path 回放。P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。
 
 P1-B 已跑通：
 - 原始 click / crop / review 流程
@@ -116,14 +145,15 @@ P1-B 暂时不做：
 - 不重构 recorder 主流程
 
 下一步优先做：
-P1-B Labeler Lite，也就是轻量 GUI 标注工具。
+P2-0 的 P2-0c 小节：MaaPiCli happy path 回放的风险边界讨论。
 
-Labeler Lite 目标：
-- 减少手改 JSON
-- 支持查看 crop / screenshot
-- 支持填写 name / kind / action
-- 支持选择 click / swipe / wait
-- 支持保存 annotated 文件
+P2-0c 前置要求：
+- 先讨论风险边界
+- 由用户明确批准后才允许运行 MaaPiCli
+- 明确运行目录、日志路径、失败中止和回退边界
+- 不运行真实 Maa
+- 不运行 MaaPiCli
+- 不做 UI 验证
 
 P1-B 工具包已安装并验证成功，工具文件在：
 D:\codex\MaaLab\MaaLeigodMvp\tools\p1b_common.py
@@ -159,7 +189,20 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 - 优先保留可运行状态
 - 失败时保留日志，不要盲目连改多版
 
-你这次应该优先帮助我做 P1-B Output Review：检查 elements.json / actions.json / steps_p1b.json / p1b_report.md 是否足够作为 P2-0 Maa Pipeline 草稿导出的输入。暂时不要进入完整 P2，不要做真实 Maa 运行。
+你这次应该优先帮助我做 P2-0 的 P2-0c 小节：MaaPiCli happy path 回放的风险边界讨论。P2-0c 不能直接运行，必须先由用户明确批准。不要擅自运行真实 Maa，不要擅自运行 MaaPiCli，不要做 UI 验证，不要点击真实窗口。
+
+阶段命名与版本命名规则：
+- P0 / P1 / P2 / P3 / P4 是项目阶段
+- P2-0 / P2-1 / P2-2 是工作包
+- P2-0a / P2-0b / P2-0c 是工作包内小节
+- Output Review / Freeze Docs / Bugfix 是本轮任务
+- v0.1.0 / v0.1.1 / v0.2.0 是代码包版本
+- 禁止把阶段和版本混叫，例如“P2-0b v1 阶段”或“P2-0b beta final”
+
+回答时必须显示：
+当前阶段 / 当前工作包 / 当前小节 / 当前代码包版本 / 人话解释。
+
+如果建议新增拆分，必须先说明原因，不得擅自发明阶段名。
 
 请特别注意：
 每次总结时，都必须附带一段“带到新对话的上下文摘要”。这段摘要要短，但必须包含：
@@ -168,15 +211,15 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 3. 已完成内容
 4. 当前下一步
 5. Codex / 网页 ChatGPT / 用户三方分工
-6. 禁止进入 P2，除非用户明确要求
+6. P2-0 当前只能做文件级导出和静态检查，不运行真实 Maa，不运行 MaaPiCli，不做 UI 验证
 ```
 
 ## 给网页 ChatGPT 的输出偏好
 
 网页 ChatGPT 适合输出：
 
-- P1-B Labeler Lite 小修/体验打磨补丁
-- P1-C AI 辅助标注实验规划
+- P2-0a Minimal Maa Pipeline Draft Export 代码包设计
+- 文件级草稿导出安装脚本
 - PowerShell 安装脚本
 - README / 使用说明
 - Codex 本地核查 prompt
@@ -186,7 +229,7 @@ D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 不建议网页 ChatGPT 默认输出：
 
 - 大型平台设计
-- P2 Pipeline 导出实现
+- 完整 P2 Pipeline 导出实现
 - 多后端架构
 - 完整 GUI
 - 大量依赖方案

@@ -53,15 +53,63 @@ Codex 不应默认做：
 D:\codex\MaaLab\MaaLeigodMvp\docs\CHATGPT_WEB_HANDOFF.md
 ```
 
+## 阶段命名与版本命名规则
+
+后续回答、文档和代码包说明必须严格区分这些层级：
+
+- P0 / P1 / P2 / P3 / P4 是项目阶段。
+- P2-0 / P2-1 / P2-2 是阶段内的工作包。
+- P2-0a / P2-0b / P2-0c 是工作包内的小节。
+- Output Review / Freeze Docs / Bugfix 是本轮任务。
+- v0.1.0 / v0.1.1 / v0.2.0 是代码包版本。
+
+禁止把阶段、小节和代码包版本混叫，例如不要写“P2-0b v1 阶段”或“P2-0b beta final”。正确写法应类似：
+
+```text
+当前阶段：P2
+当前工作包：P2-0：Maa Pipeline 草稿导出 / 最小回放路线
+当前小节：P2-0b Freeze Docs
+当前代码包版本：p2_0b_project_skeleton_exporter v0.1.1
+```
+
 ## 当前阶段限制
 
-当前只做 P1-B：元素标注与识别候选。
+当前阶段是 P2。
 
-不要进入 P2 Maa Pipeline 导出。除非用户明确说“现在进入 P2”或给出同等明确指令，否则不要生成 Maa Pipeline，不要设计完整导出链路。
+当前工作包是 P2-0：Maa Pipeline 草稿导出 / 最小回放路线。
 
-P1-B 暂时不做：
+当前小节是 P2-0b Freeze Docs。
 
-- 不做 Maa Pipeline 导出
+当前代码包版本是 `p2_0b_project_skeleton_exporter v0.1.1`。不要把 `v0.1.1` 当成阶段名。
+
+P2-0a：Pipeline 草稿导出已经通过 Output Review。
+
+P2-0b：Maa 项目骨架导出已经通过 Output Review，已生成最小 Maa 项目骨架：
+
+- `interface.json`
+- `resource/pipeline/main.json`
+- `resource/image/ats_templates`
+- `maa_project_export_report.md`
+
+P2-0b 检查结论：
+
+- `interface.json` 是合法 JSON
+- `main.json` 是合法 JSON
+- task entry 是 `ATS_Start`
+- `main.json` 节点为 `ATS_Start`、`ATS_Click_002_step_002`、`ATS_Click_005_step_005`
+- `$schema` / metadata 没有被当成 Maa 节点
+- 2 个模板图已复制到 `resource/image/ats_templates`
+- Warnings: none
+
+下一小节是 P2-0c：MaaPiCli happy path 回放。P2-0c 不能直接运行，必须先讨论风险边界，并由用户明确批准。
+
+P2-0a / P2-0b / P2-0c 只是 P2-0 内部执行小节，不是新的独立大阶段。
+
+当前仍不要运行真实 Maa，不要运行 MaaPiCli，不要做 UI 验证，不要点击真实雷神 / vivo 窗口。
+
+P2-0 当前暂时不做：
+
+- 不做真实 Maa 运行
 - 不做条件分支
 - 不做倒计时
 - 不做多页面状态
@@ -69,8 +117,6 @@ P1-B 暂时不做：
 - 不接 OCR 模型
 - 不做多后端
 - 不重构 recorder 主流程
-
-当前下一步优先做 P1-B Labeler Lite：轻量 GUI 标注工具，用来减少手改 JSON。Labeler Lite 仍属于 P1-B，不是 P2。
 
 ## UI 验证规则
 
